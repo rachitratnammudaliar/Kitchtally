@@ -7,7 +7,7 @@
   <meta name="description" content="Kitchtally is a free, offline pantry and grocery tracker for Android and iPhone. See what&#x27;s at home, what&#x27;s almost out and how many meals you can still cook, with a shopping list grouped by shop. No internet, no account, no ads.">
   <meta name="author" content="Rachit Ratnam Mudaliar">
   <link rel="canonical" href="https://rachitratnammudaliar.github.io/Kitchtally/">
-  <meta name="theme-color" content="#2E6B3A">
+  <meta name="theme-color" content="#1f4d2b">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Kitchtally">
   <meta property="og:title" content="Kitchtally: offline pantry and grocery tracker for Android and iPhone">
@@ -21,82 +21,110 @@
   <style>
 @font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-500.woff") format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-600.woff") format("woff");font-weight:600;font-display:swap}
-@font-face{font-family:"Lora";src:url("/assets/fonts/lora-italic-var.woff") format("woff");font-weight:400 700;font-style:italic;font-display:swap}
-:root{
-  --accent:#2E6B3A;--accent-deep:#1B4524;--accent-soft:#E5F2E3;
-  --paper:#f7f8f6;--surface:#fff;--ink:#121614;--graphite:#4d5651;--rule:#e2e6e3;
-  --on-accent:#fff;--shadow:0 30px 70px -35px rgba(10,20,15,.45);
-  --sans:"Inter Display",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --serif:"Lora",ui-serif,Georgia,serif;
-  --max:72rem;--gutter:clamp(1rem,4vw,2.5rem);color-scheme:light;
-}
-@media (prefers-color-scheme:dark){:root{
-  --accent:#8FD69B;--accent-soft:#12261A;--paper:#0b0e0d;--surface:#141917;--ink:#eef2ef;
-  --graphite:#a9b3ad;--rule:#26302b;--on-accent:#0b0e0d;--shadow:0 30px 70px -35px rgba(0,0,0,.9);color-scheme:dark}}
+@font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-800.woff") format("woff");font-weight:800;font-display:swap}
+@font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-900.woff") format("woff");font-weight:900;font-display:swap}
+@font-face{font-family:"Poppins";src:url("/assets/fonts/poppins-400.woff") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url("/assets/fonts/poppins-500.woff") format("woff");font-weight:500;font-display:swap}
+@font-face{font-family:"Poppins";src:url("/assets/fonts/poppins-700.woff") format("woff");font-weight:700;font-display:swap}
+
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--paper);color:var(--ink);font:500 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:var(--body-w) 1.0625rem/1.62 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 img{max-width:100%;display:block}
 a{color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
 .skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--surface);padding:.5rem 1rem;z-index:9}
-header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+header.top{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:var(--bar-border)}
 .top .wrap{display:flex;align-items:center;gap:1rem;min-height:4rem}
-.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:600;font-size:1.15rem}
-.icon{width:2.1rem;height:2.1rem;border-radius:.6rem;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:600}
-nav.links{margin-left:auto;display:flex;gap:1.25rem;font-size:.95rem}
+.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:var(--head-w);font-size:1.15rem;letter-spacing:-.02em}
+.icon{width:2.2rem;height:2.2rem;border-radius:var(--icon-r);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:var(--head-w)}
+nav.links{margin-left:auto;display:flex;gap:1.25rem;font-size:.95rem;font-weight:500}
 nav.links a{text-decoration:none;color:var(--graphite)}nav.links a:hover{color:var(--ink)}
-@media (max-width:720px){nav.links{display:none}}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.75rem 1.4rem;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid transparent;transition:transform .15s}
-.btn:hover{transform:translateY(-1px)}
-.btn-main{background:var(--accent);color:var(--on-accent);box-shadow:0 14px 30px -14px var(--accent)}
-.btn-line{border-color:var(--rule);background:var(--surface)}
-.btn-small{min-height:2.4rem;padding:.45rem 1rem;font-size:.92rem}
-.hero{padding:clamp(2.5rem,7vw,5rem) 0 3rem}
-.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(2rem,5vw,4rem);align-items:center}
-@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}}
-.kicker{display:inline-block;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:.3rem .8rem;border-radius:999px}
-h1{font-size:clamp(2.3rem,5.4vw,4rem);line-height:1.05;letter-spacing:-.035em;margin:1rem 0 1.1rem;font-weight:600}
-h1 em,h2 em{font-family:var(--serif);font-weight:500;color:var(--accent)}
-.lead{font-size:1.15rem;color:var(--graphite);max-width:36rem;margin:0 0 1.75rem}
+@media (max-width:720px){nav.links{display:none}.top .btn{margin-left:auto}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.75rem 1.4rem;border-radius:var(--btn-r);font:inherit;font-weight:700;text-decoration:none;border:2px solid transparent;transition:transform .15s,background .15s,color .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn-main{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn-line{border-color:var(--ink);background:transparent;color:var(--ink)}
+.btn-small{min-height:2.5rem;padding:.45rem 1.05rem;font-size:.92rem}
+.hero{padding:clamp(2.5rem,7vw,5rem) 0 clamp(3rem,6vw,4.5rem)}
+.hero .wrap{display:grid;grid-template-columns:var(--hero-cols);gap:clamp(2rem,5vw,4rem);align-items:center}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.hero .phone{order:2}}
+.kicker{display:inline-block;font-size:.9rem;font-weight:600;color:var(--kicker-c);background:var(--kicker-bg);padding:.3rem .85rem;border-radius:var(--kicker-r)}
+h1{font-family:var(--display);font-weight:var(--head-w);font-size:var(--h1);line-height:var(--h1-lh);letter-spacing:var(--h1-ls);margin:1.1rem 0 1.2rem;text-wrap:balance}
+h1 em,h2 em{font-style:normal}
+.lead{font-size:1.15rem;color:var(--graphite);max-width:34rem;margin:0 0 1.75rem}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem}
-.note{font-size:.9rem;color:var(--graphite);margin-top:1rem}
-.phone{justify-self:center;width:min(300px,78vw);aspect-ratio:9/20;border-radius:2.4rem;padding:.65rem;background:#111;box-shadow:var(--shadow);transform:rotate(2deg)}
-.phone img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:1.85rem}
-section{padding:clamp(3rem,7vw,5rem) 0;scroll-margin-top:4rem}
-h2{font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.03em;line-height:1.1;margin:0 0 .6rem;font-weight:600}
+.note{font-size:.92rem;color:var(--graphite);margin-top:1rem;max-width:34rem}
+.phone{position:relative;justify-self:center;width:min(290px,74vw);aspect-ratio:9/20;border-radius:2.3rem;padding:.6rem;background:#0b0b0b;z-index:1}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:1.8rem}
+section{padding:clamp(3rem,7vw,5.5rem) 0;scroll-margin-top:4rem}
+h2{font-family:var(--display);font-size:var(--h2);letter-spacing:var(--h2-ls);line-height:1.04;margin:0 0 .7rem;font-weight:var(--head-w);max-width:20ch;text-wrap:balance}
 .sub{color:var(--graphite);max-width:40rem;margin:0 0 2.25rem}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
 @media (max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.grid{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--rule);border-radius:1.4rem;padding:1.4rem}
-.card .e{font-size:1.6rem;line-height:1}
-.card h3{margin:.8rem 0 .35rem;font-size:1.08rem;letter-spacing:-.01em}
+.card{background:var(--surface);border:var(--card-border);border-radius:var(--card-r);padding:1.4rem;box-shadow:var(--card-shadow)}
+.card .e{display:none}
+.card h3{margin:0 0 .4rem;font-size:1.12rem;letter-spacing:-.015em;font-weight:var(--head-w);font-family:var(--display)}
 .card p{margin:0;color:var(--graphite);font-size:.97rem;line-height:1.55}
 .shots{display:flex;gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:.5rem var(--gutter) 1.5rem;margin:0 calc(var(--gutter)*-1)}
 .shots figure{flex:0 0 auto;width:min(230px,62vw);margin:0;scroll-snap-align:start}
-.shots img{border-radius:1.4rem;border:1px solid var(--rule);box-shadow:var(--shadow);aspect-ratio:9/20;object-fit:cover;width:100%;height:auto;background:var(--surface)}
-.shots figcaption{font-size:.85rem;color:var(--graphite);margin-top:.6rem}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.shots img{border-radius:var(--shot-r);border:var(--shot-border);aspect-ratio:9/20;object-fit:cover;width:100%;height:auto;background:var(--surface)}
+.shots figcaption{font-size:.88rem;color:var(--graphite);margin-top:.6rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
 @media (max-width:760px){.two{grid-template-columns:1fr}}
-.steps{margin:.75rem 0 0;padding-left:1.2rem;color:var(--graphite)}.steps li{margin:.35rem 0}
+.steps{margin:.75rem 0 0;padding-left:1.2rem;color:var(--graphite)}.steps li{margin:.4rem 0}
 .steps b{color:var(--ink)}
-.band{background:var(--accent-soft)}
-.priv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.band{background:var(--band-bg);color:var(--band-ink)}
+.priv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
 @media (max-width:900px){.priv{grid-template-columns:1fr 1fr}}@media (max-width:520px){.priv{grid-template-columns:1fr}}
-.priv div{border-top:2px solid var(--accent);padding-top:.9rem}
-.priv h3{margin:0 0 .3rem;font-size:1.02rem}.priv p{margin:0;color:var(--graphite);font-size:.95rem}
-.maker{display:grid;grid-template-columns:auto 1fr;gap:clamp(1.25rem,4vw,2.5rem);align-items:center}
+.priv div{border-top:4px solid var(--hot);padding-top:.9rem}
+.priv h3{margin:0 0 .3rem;font-size:1.05rem;font-family:var(--display);font-weight:var(--head-w)}.priv p{margin:0;color:var(--graphite);font-size:.95rem}
+.maker{display:grid;grid-template-columns:auto 1fr;gap:clamp(1.25rem,4vw,2.5rem);align-items:start}
 @media (max-width:640px){.maker{grid-template-columns:1fr}}
-.maker img{width:clamp(120px,22vw,180px);height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;border:4px solid var(--surface);box-shadow:var(--shadow)}
+.maker img{width:clamp(120px,22vw,190px);height:auto;aspect-ratio:4/5;border-radius:var(--photo-r);object-fit:cover;border:var(--photo-border)}
 .maker p{color:var(--graphite);margin:.5rem 0}
 .maker .actions{margin-top:1.25rem}
 .other{display:flex;align-items:center;gap:1rem;text-decoration:none;margin-top:1rem}
 .other .icon{width:2.6rem;height:2.6rem}
-footer{border-top:1px solid var(--rule);padding:2rem 0 3rem;color:var(--graphite);font-size:.9rem}
+footer{border-top:var(--bar-border);padding:2rem 0 3rem;color:var(--graphite);font-size:.92rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between}
 footer a{color:var(--graphite)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@keyframes rise{from{opacity:0;transform:translateY(1rem)}to{opacity:1;transform:none}}
+h1{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;animation:none!important}}
+
+:root{--paper:#fbf1da;--surface:#fffaf0;--ink:#1c2a1f;--graphite:#566152;--rule:#e3d3ae;--accent:#1f4d2b;--on-accent:#fff8ea;--hot:#e8452c;
+ --band-bg:#1f4d2b;--band-ink:#fff8ea;
+ --sans:"Poppins",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Poppins",ui-sans-serif,system-ui,sans-serif;--body-w:400;--head-w:700;
+ --max:72rem;--gutter:clamp(1rem,4vw,2.5rem);--gap:1rem;--bar-border:2px solid var(--ink);--icon-r:.6rem;--btn-r:999px;
+ --hero-cols:1.1fr .9fr;--h1:clamp(2.3rem,5.4vw,4.2rem);--h1-lh:1.04;--h1-ls:-.035em;--h2:clamp(2rem,4.4vw,3.2rem);--h2-ls:-.035em;
+ --kicker-c:#1c2a1f;--kicker-bg:#f6c453;--kicker-r:6px;--card-border:2px solid var(--ink);--card-r:14px 14px 14px 4px;--card-shadow:none;
+ --shot-r:1.4rem;--shot-border:2px solid var(--ink);--photo-r:14px;--photo-border:2px solid var(--ink);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#13201a;--surface:#1b2c23;--ink:#f6ecd5;--graphite:#b7c2b3;--rule:#34493c;--accent:#f6c453;--on-accent:#13201a;--hot:#ff7a5c;--band-bg:#0c150f;--band-ink:#f6ecd5;--kicker-bg:#f6c453;--kicker-c:#13201a;color-scheme:dark}}
+.phone{background:#0b0b0b;transform:rotate(-3deg)}
+.phone::before{content:"";position:absolute;z-index:-1;inset:8% -22% -6% -22%;border-radius:50%;background:var(--hot)}
+.btn-main:hover{background:var(--hot);border-color:var(--hot);color:#fff}
+@media (prefers-color-scheme:dark){.btn-main:hover{color:#13201a}}
+.card{position:relative;padding-top:2rem}
+.card::before{content:"";position:absolute;left:1.1rem;top:.8rem;width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--ink);background:var(--paper)}
+.two .card,.other.card,.maker .card{padding-top:1.4rem}.two .card::before,.other.card::before{display:none}
+.band .card{color:var(--ink);--graphite:#566152;--ink:#1c2a1f}
+.band h2,.band .sub{color:var(--band-ink)}.band .sub,.band .note{color:rgba(255,248,234,.82)}
+.band a:not(.btn){color:inherit}
+.band .card a:not(.btn){color:#1f4d2b}
+.band .priv p{color:rgba(255,248,234,.85)}
+.band .maker p{color:rgba(255,248,234,.85)}
+.band .maker img{border-color:#fff8ea}
+.band .btn-line{border-color:#fff8ea;color:#fff8ea}
+.band .btn-main{background:#fff8ea;color:#1f4d2b;border-color:#fff8ea}
+.band .card .btn-main{background:#1f4d2b;color:#fff8ea;border-color:#1f4d2b}
+.band .card .btn-line{border-color:#1c2a1f;color:#1c2a1f}
+.band .card p,.band .card li{color:#566152}.band .card b,.band .card h3{color:#1c2a1f}
+.band .other.card span{color:#566152!important}
+.band .other.card b{color:#1c2a1f}
+@media (prefers-color-scheme:dark){.band .card{--surface:#fffaf0}}
 </style>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -186,6 +214,10 @@ footer a{color:var(--graphite)}
         <article class="card"><div class="e" aria-hidden="true">🗓️</div><h3>This week, without the guilt</h3><p>What you bought and used this week. Spending stays hidden until you ask for it.</p></article>
         <article class="card"><div class="e" aria-hidden="true">📱</div><h3>Home screen widget</h3><p>On Android: how many things are on your list and what&#x27;s almost out, at a glance.</p></article>
         <article class="card"><div class="e" aria-hidden="true">✨</div><h3>Fills itself in</h3><p>Type &quot;Eggs&quot; and it picks Dairy &amp; eggs, pieces, packs of 10, counting meals. &quot;Oil&quot; becomes % left.</p></article>
+        <article class="card"><div class="e" aria-hidden="true">📅</div><h3>Expiry dates</h3><p>Add a best-before date and get a reminder a few days earlier, on your phone. Items that expire soon are marked.</p></article>
+        <article class="card"><div class="e" aria-hidden="true">🗒️</div><h3>Week agenda</h3><p>Plan the week day by day and see what you need to buy for it before you go to the shop.</p></article>
+        <article class="card"><div class="e" aria-hidden="true">🍛</div><h3>Meal planner</h3><p>Save your dishes with a photo and their ingredients. Plan what you cook this week, and anything that is running low goes on the shopping list by itself.</p></article>
+        <article class="card"><div class="e" aria-hidden="true">💶</div><h3>Weekly budget</h3><p>Set an amount for the week and see what the shopping list will roughly cost. It stays out of sight on the home screen.</p></article>
         </div>
       </div>
     </section>
