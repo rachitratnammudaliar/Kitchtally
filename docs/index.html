@@ -7,8 +7,7 @@
   <meta name="description" content="Kitchtally is a free, offline pantry and grocery tracker for Android and iPhone. See what&#x27;s at home, what&#x27;s almost out and how many meals you can still cook, with a shopping list grouped by shop. No internet, no account, no ads.">
   <meta name="author" content="Rachit Ratnam Mudaliar">
   <link rel="canonical" href="https://rachitratnammudaliar.github.io/Kitchtally/">
-  <meta name="theme-color" content="#f1f5ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1a13" media="(prefers-color-scheme: dark)">
+  
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Kitchtally">
   <meta property="og:title" content="Kitchtally: offline pantry and grocery tracker for Android and iPhone">
@@ -19,117 +18,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232E6B3A'/%3E%3Ctext x='32' y='44' font-family='Arial' font-weight='700' font-size='34' text-anchor='middle' fill='white'%3EK%3C/text%3E%3C/svg%3E">
-  <link rel="preload" href="fonts/fraunces-soft-600.woff" as="font" type="font/woff" crossorigin>
-  <style>@font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-500.woff") format("woff");font-weight:500;font-display:swap}
-@font-face{font-family:"Inter Display";src:url("/assets/fonts/inter-display-600.woff") format("woff");font-weight:600;font-display:swap}
-@font-face{font-family:"Fraunces";src:url("fonts/fraunces-soft-600.woff") format("woff");font-weight:600;font-display:swap}
-:root{--accent:#2E6B3A;--accent-soft:#dcebd4;--paper:#f1f5ea;--surface:#fcfdf9;--ink:#16251b;--graphite:#475a4c;--rule:#cdd8c3;--on-accent:#fff;--tomato:#d6401f;--on-tomato:#fff;--butter:#f3d24a;--focus:#2E6B3A;--band-bg:#16301f;--band-fg:#eef6e8;--band-muted:#bccfbf;--band-link:#f3d24a;--sans:"Inter Display",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--serif:"Fraunces",Georgia,"Times New Roman",serif;--max:72rem;--gutter:clamp(1rem,4vw,2.5rem);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--accent:#7fd09a;--accent-soft:#1b3a26;--paper:#0f1a13;--surface:#17251c;--ink:#eaf3e6;--graphite:#a8bba9;--rule:#29392e;--on-accent:#0f1a13;--tomato:#ff7b5c;--on-tomato:#1a0d08;--focus:#7fd09a;--band-bg:#17251c;--band-fg:#eaf3e6;--band-muted:#a8bba9;--band-link:#f3d24a;color-scheme:dark}}
-*,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:500 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-img{max-width:100%;display:block}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:.25rem}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
-.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--surface);color:var(--ink);padding:.5rem 1rem;z-index:9}
-header.top{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--rule)}
-.top .wrap{display:flex;align-items:center;gap:1rem;min-height:4rem}
-.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:600;font-size:1.15rem}
-.icon{width:2.1rem;height:2.1rem;border-radius:.6rem;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:600}
-nav.links{margin-left:auto;display:flex;gap:1.25rem;font-size:.95rem}
-nav.links a{text-decoration:none;color:var(--graphite)}
-nav.links a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.3em}
-@media (max-width:720px){nav.links{display:none}}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.75rem 1.4rem;font-weight:600;text-decoration:none;border:2px solid transparent;transition:transform .15s}
-.btn:hover{transform:translateY(-1px)}
-.btn-main{background:var(--accent);color:var(--on-accent)}
-.btn-line{border-color:var(--ink);background:transparent;color:var(--ink)}
-.btn-small{min-height:2.4rem;padding:.45rem 1rem;font-size:.92rem}
-.hero{padding:clamp(2.5rem,7vw,5rem) 0 3rem;overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(2rem,5vw,4rem);align-items:center}
-@media (max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
-em{font-style:normal}
-.lead{font-size:1.15rem;color:var(--graphite);max-width:36rem;margin:0 0 1.75rem}
-.actions{display:flex;flex-wrap:wrap;gap:.75rem}
-.note{font-size:.9rem;color:var(--graphite);margin-top:1rem}
-.visual{position:relative;justify-self:center;width:min(440px,92vw)}
-.phone img{width:100%;height:auto;aspect-ratio:9/20;object-fit:cover;object-position:top}
-section{padding:clamp(3rem,7vw,5rem) 0;scroll-margin-top:4rem}
-.sub{color:var(--graphite);max-width:40rem;margin:0 0 2.25rem}
-.card h3{margin:0 0 .35rem}
-.card p{margin:0;color:var(--graphite);line-height:1.55}
-.shots{display:flex;gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:.5rem var(--gutter) 1.5rem;margin:0 calc(var(--gutter)*-1)}
-.shots figure{flex:0 0 auto;width:min(230px,62vw);margin:0;scroll-snap-align:start}
-.shots img{aspect-ratio:9/20;object-fit:cover;width:100%;height:auto;background:var(--surface)}
-.shots figcaption{font-size:.85rem;color:var(--graphite);margin-top:.6rem}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-@media (max-width:760px){.two{grid-template-columns:1fr}}
-.steps{margin:.75rem 0 0;padding-left:1.2rem;color:var(--graphite)}.steps li{margin:.35rem 0}.steps b{color:var(--ink)}
-.priv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5rem 1rem}
-@media (max-width:900px){.priv{grid-template-columns:1fr 1fr}}@media (max-width:520px){.priv{grid-template-columns:1fr}}
-.priv h3{margin:0 0 .3rem;font-size:1.02rem}.priv p{margin:0;color:var(--graphite);font-size:.95rem}
-.maker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(1.25rem,4vw,2.5rem);align-items:center}
-@media (max-width:640px){.maker{grid-template-columns:minmax(0,1fr)}}
-.maker img{width:clamp(120px,22vw,180px);height:auto;aspect-ratio:1;object-fit:cover}
-.maker p{margin:.5rem 0}
-.maker .actions{margin-top:1.25rem}
-.other{display:flex;align-items:center;gap:1rem;text-decoration:none;margin-top:1rem}
-.other .icon{width:2.6rem;height:2.6rem}
-.band{background:var(--band-bg);color:var(--band-fg)}
-.band .sub,.band .note,.band .maker p{color:var(--band-muted)}
-.band a:not(.btn){color:var(--band-link)}
-.band .steps,.band .steps b{color:inherit}
-.band .btn-line{border-color:var(--band-fg);color:var(--band-fg)}
-.band .btn-main{background:var(--band-fg);color:var(--band-bg)}
-footer{border-top:1px solid var(--rule);padding:2rem 0 3rem;color:var(--graphite);font-size:.9rem}
-footer .wrap{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between}
-footer a{color:var(--graphite)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-.band .card{background:var(--surface);color:var(--ink)}
-.band .card a:not(.btn){color:var(--accent)}
-.band a.card{color:var(--ink)}
-.band .card .btn-main{background:var(--accent);color:var(--on-accent)}
-.band .card .btn-line{border-color:var(--ink);color:var(--ink)}
-.band .card .sub,.band .card p{color:var(--graphite)}
-
-html,body{overflow-x:clip}
-h1,h2,h3{text-wrap:balance;overflow-wrap:break-word;min-width:0}
-.btn:active,.card:active,nav.links a:active{transform:translateY(1px)}
-:root{--brand-duedial:#0B5FA5;--brand-kitch:#2E6B3A;--brand-target:#4F46E5;--on-brand:#ffffff;--on-kicker:#101a3a}
-.icon.b-duedial{background:var(--brand-duedial);color:var(--on-brand)}.icon.b-kitch{background:var(--brand-kitch);color:var(--on-brand)}.icon.b-target{background:var(--brand-target);color:var(--on-brand)}
-.osub{color:var(--graphite);font-size:.95rem}
-
-:root{color-scheme:light dark}
-a,button,.btn{touch-action:manipulation}
-.tag,.receipt,.rings,.streak,.dial,.shots figcaption,.grid .card b,.priv b{font-variant-numeric:tabular-nums}
-
-.btn{border-radius:.9rem}
-.kicker{display:inline-block;font-weight:600;font-size:.85rem;background:var(--tomato);color:var(--on-tomato);padding:.35rem .8rem;border-radius:.4rem .4rem .4rem 0}
-h1,h2{font-family:var(--serif);font-weight:600}
-h1{font-size:clamp(2.2rem,5vw,3.7rem);line-height:1.08;letter-spacing:-.02em;margin:1.1rem 0 1.1rem}
-h2{font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.015em;line-height:1.12;margin:0 0 .6rem}
-.visual .phone{width:58%;margin-left:auto;border:2px solid var(--ink);border-radius:2rem;padding:.4rem;background:var(--surface)}
-.visual .phone img{border-radius:1.6rem}
-.receipt{position:absolute;left:-4%;bottom:7%;width:60%;background:var(--surface);color:var(--ink);border:2px solid var(--ink);padding:.9rem 1rem 1rem;font-size:.82rem;line-height:1.3;transform:rotate(-3deg)}
-.receipt .rt{margin:0 0 .5rem;font:600 1rem var(--serif)}
-.receipt ul{list-style:none;margin:0;padding:0;border-top:2px dashed var(--graphite)}
-.receipt li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px dashed var(--rule)}
-.receipt b{font-weight:600;font-variant-numeric:tabular-nums}
-.receipt .low b{background:var(--tomato);color:var(--on-tomato);padding:.1rem .4rem;border-radius:.25rem}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem 1rem}
-@media (max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.grid{grid-template-columns:1fr}}
-.grid .card{position:relative;background:var(--surface);border:2px solid var(--ink);border-radius:1rem;padding:2.6rem 1.25rem 1.3rem}
-.grid .card::before{content:"";position:absolute;top:.9rem;left:1rem;width:.85rem;height:.85rem;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
-.grid .card h3{font:600 1.2rem/1.25 var(--serif)}
-.two .card{border:2px solid var(--ink);border-radius:1rem;padding:1.4rem}
-.shots img{border:2px solid var(--ink);border-radius:1.5rem}
-.priv div{border-top:3px solid var(--tomato);padding-top:.9rem}
-.maker img{border-radius:50%;border:4px solid var(--butter)}
-.other.card{border:2px solid var(--ink);border-radius:1rem;padding:1rem}
-@media (max-width:860px){.visual .phone{margin-left:auto;margin-right:auto}}
-</style>
+  
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@graph": [
@@ -175,151 +64,17 @@ h2{font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.015em;line-height:1.12;
     }
   ]
 }</script>
+
+  <style>@font-face{font-family:"Newsreader";src:url("fonts/newsreader-300.woff") format("woff");font-weight:300;font-display:swap}
+@font-face{font-family:"Newsreader";src:url("fonts/newsreader-400.woff") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Newsreader";src:url("fonts/newsreader-500.woff") format("woff");font-weight:500;font-display:swap}
+@font-face{font-family:"Inter";src:url("/assets/fonts/inter-display-500.woff") format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:"Inter";src:url("/assets/fonts/inter-display-600.woff") format("woff");font-weight:600;font-display:swap}
+html,body{margin:0}body{background:#f8f7f3}@media(prefers-color-scheme:dark){body{background:#0f110f}}</style>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap">
-      <a class="brand" href="#main"><span class="icon" aria-hidden="true">K</span>Kitchtally</a>
-      <nav class="links" aria-label="Sections">
-        <a href="#features">Features</a><a href="#screens">Screens</a><a href="#download">Download</a><a href="#privacy">Privacy</a><a href="#maker">Made by</a>
-      </nav>
-      <a class="btn btn-main btn-small" href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">Download</a>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="hero" aria-labelledby="h1">
-      <div class="wrap">
-        <div>
-          <span class="kicker">Pantry and grocery tracker for Android and iPhone, free</span>
-          <h1 id="h1">What’s at home, what’s <em>almost out</em>, and how many meals are left.</h1>
-          <p class="lead">Rice, bread, onions, oil, shampoo. Tap ＋ when you buy, − when you use, and Kitchtally builds your shopping list, grouped by shop. Everything stays on your phone.</p>
-          <div class="actions">
-            <a class="btn btn-main" href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">Download for Android</a>
-            <a class="btn btn-line" href="#download">iPhone and iPad</a>
-          </div>
-          <p class="note">Works fully offline. No account, no ads, no tracking. Open source on <a href="https://github.com/rachitratnammudaliar/Kitchtally">GitHub</a>.</p>
-        </div>
-        <div class="visual"><div class="phone"><img src="img/home.webp" width="540" height="1200" alt="Pantry with almost-out items and Cook a meal" fetchpriority="high"></div><div class="receipt" aria-hidden="true"><p class="rt">Pantry</p><ul><li><span>Bread</span><b>50% left</b></li><li><span>Onions</span><b>about 8 meals</b></li><li class="low"><span>Olive oil</span><b>almost out</b></li></ul></div></div>
-      </div>
-    </section>
-
-    <section id="features" aria-labelledby="features-h">
-      <div class="wrap">
-        <h2 id="features-h">Everything it does, <em>offline.</em></h2>
-        <p class="sub">Made for everyday use: a few taps, clear numbers, nothing to set up.</p>
-        <div class="grid">
-        <article class="card"><h3>% left</h3><p>Bread, oil and ketchup as 100, 75, 50 or 25% left, not “200 ml”. Pieces, packets, grams, kg, ml and litres too.</p></article>
-        <article class="card"><h3>Meals left</h3><p>“5 onions, about 8 meals.” Cook a meal takes one meal from everything you used in one tap, and it turns red at the last meal.</p></article>
-        <article class="card"><h3>Almost out</h3><p>A quiet line under the item when it&#x27;s at 25% or your own low point. No notifications.</p></article>
-        <article class="card"><h3>Shopping list by shop</h3><p>Everything that&#x27;s out or almost out, grouped by IKI, Lidl, Maxima and the rest. Tick as you shop, then Done shopping.</p></article>
-        <article class="card"><h3>Price check</h3><p>Shows when another shop was cheaper last time. Grams are priced per kg, ml per litre.</p></article>
-        <article class="card"><h3>This week, without the guilt</h3><p>What you bought and used this week. Spending stays hidden until you ask for it.</p></article>
-        <article class="card"><h3>Home screen widget</h3><p>On Android: how many things are on your list and what&#x27;s almost out, at a glance.</p></article>
-        <article class="card"><h3>Fills itself in</h3><p>Type “Eggs” and it picks Dairy &amp; eggs, pieces, packs of 10, counting meals. “Oil” becomes % left.</p></article>
-        </div>
-      </div>
-    </section>
-
-    <section id="screens" aria-labelledby="screens-h">
-      <div class="wrap">
-        <h2 id="screens-h">See it in action</h2>
-        <p class="sub">Real screenshots, taken automatically from the latest Android build. Scroll sideways for more.</p>
-        <div class="shots" tabindex="0" aria-label="Screenshots">
-        <figure><img src="img/home.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Pantry with almost-out items and Cook a meal"><figcaption>Pantry with almost-out items and Cook a meal</figcaption></figure>
-        <figure><img src="img/shopping.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Shopping list grouped by shop"><figcaption>Shopping list grouped by shop</figcaption></figure>
-        <figure><img src="img/item.webp" width="540" height="1200" loading="lazy" decoding="async" alt="An item with meals left and price"><figcaption>An item with meals left and price</figcaption></figure>
-        <figure><img src="img/cook.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Cook a meal: one tap takes a meal from each item"><figcaption>Cook a meal: one tap takes a meal from each item</figcaption></figure>
-        <figure><img src="img/adjust.webp" width="540" height="1200" loading="lazy" decoding="async" alt="How much is left, in percent"><figcaption>How much is left, in percent</figcaption></figure>
-        <figure><img src="img/week.webp" width="540" height="1200" loading="lazy" decoding="async" alt="What&#x27;s new this week"><figcaption>What&#x27;s new this week</figcaption></figure>
-        <figure><img src="img/edit.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Counting meals for an item"><figcaption>Counting meals for an item</figcaption></figure>
-        <figure><img src="img/purchase.webp" width="540" height="1200" loading="lazy" decoding="async" alt="A purchase with price per kg"><figcaption>A purchase with price per kg</figcaption></figure>
-        <figure><img src="img/home-dark.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Pantry in dark mode"><figcaption>Pantry in dark mode</figcaption></figure>
-        </div>
-      </div>
-    </section>
-
-    <section id="download" class="band" aria-labelledby="download-h">
-      <div class="wrap">
-        <h2 id="download-h">Download Kitchtally</h2>
-        <p class="sub">Free. Get the latest version from GitHub. It isn’t in an app store yet, so your phone asks you to confirm the first time. Updates install over the old version and keep your data.</p>
-        <div class="two">
-          <article class="card">
-            <h3>Android 8.0 and newer</h3>
-            <ol class="steps">
-              <li>Open <a href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest"><b>the latest release</b></a> on your phone and tap <b>Kitchtally-…-Android.apk</b>.</li>
-              <li>Open the file. If asked, allow your browser or Files app to <b>install unknown apps</b>.</li>
-              <li>If Play Protect warns about an unknown developer, tap <b>More details → Install anyway</b>.</li>
-              <li>Samsung Galaxy: if it’s blocked, turn off <b>Auto Blocker</b> in Security and privacy, install, then turn it back on.</li>
-            </ol>
-            <p style="margin-top:1rem"><a class="btn btn-main btn-small" href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">Get the Android app</a></p>
-          </article>
-          <article class="card">
-            <h3>iPhone and iPad, iOS 16 and newer</h3>
-            <ol class="steps">
-              <li>Download <b>Kitchtally-…-iOS.ipa</b> from <a href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">the latest release</a> on a Windows PC or Mac.</li>
-              <li>Install it with <a href="https://sideloadly.io"><b>Sideloadly</b></a> or <a href="https://altstore.io"><b>AltStore</b></a> and your Apple ID.</li>
-              <li>On the iPhone: <b>Settings → General → VPN &amp; Device Management</b>, trust your Apple ID, and turn on <b>Developer Mode</b>.</li>
-              <li>With a free Apple ID, refresh it every 7 days (AltStore does it for you).</li>
-            </ol>
-            <p style="margin-top:1rem"><a class="btn btn-line btn-small" href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">Get the iPhone file</a></p>
-          </article>
-        </div>
-        <p class="note">Switching phones? Android and iPhone read the same backup file: <b>Settings → Export</b> on one, <b>Import</b> on the other.</p>
-      </div>
-    </section>
-
-    <section id="privacy" aria-labelledby="privacy-h">
-      <div class="wrap">
-        <h2 id="privacy-h">Your data <em>never leaves</em> your phone</h2>
-        <p class="sub">No servers to trust, because there aren’t any. <a href="https://github.com/rachitratnammudaliar/Kitchtally/blob/main/PRIVACY.md">Read the privacy policy</a>.</p>
-        <div class="priv">
-        <div><h3>No internet</h3><p>The app has no internet permission at all.</p></div>
-        <div><h3>Only on your phone</h3><p>Items, prices and photos stay in the app&#x27;s private storage.</p></div>
-        <div><h3>No cloud copies</h3><p>Excluded from Android cloud backups.</p></div>
-        <div><h3>No account, ads or tracking</h3><p>Open it and start. Nothing to sign up for.</p></div>
-        </div>
-        <p class="note">Built with Kotlin, Jetpack Compose and Room on Android; Swift and SwiftUI on iPhone, with the same logic and the same tests on both. Every change is tested automatically on GitHub before a release.</p>
-      </div>
-    </section>
-
-    <section id="maker" class="band" aria-labelledby="maker-h">
-      <div class="wrap">
-        <div class="maker">
-          <img src="/assets/img/rachit-ratnam-mudaliar.webp" width="180" height="180" alt="Rachit Ratnam Mudaliar" loading="lazy">
-          <div>
-            <h2 id="maker-h">Made by Rachit Ratnam Mudaliar</h2>
-            <p>I’m a Software Systems student at Kauno Kolegija in Kaunas, Lithuania, and a developer who builds and publishes his own apps. I grew up in Birsinghpur Pali, Madhya Pradesh, India, spent two years at a military school in Dehradun, and have been curious about how computers work since I was four.</p>
-            <p>I build apps I use myself: offline, private and free. Kitchtally is one of them; all of my published apps and their code are on my GitHub.</p>
-            <p>You might also have seen me in <a href="https://www.instagram.com/p/DeyyslujT05/?img_index=5" rel="noopener">Kauno Kolegija’s library campaign</a> on the college’s Instagram.</p>
-            <p><b>Coming next:</b> Cohort Hub, my university academic project at Kauno Kolegija. It brings Moodle, the class calendar, the student portal and Gmail together in one web app, launching December 2026.</p>
-            <div class="actions">
-              <a class="btn btn-main btn-small" href="https://rachitratnammudaliar.github.io/">About me</a>
-              <a class="btn btn-line btn-small" href="https://github.com/rachitratnammudaliar?tab=repositories">All my repositories</a>
-              <a class="btn btn-line btn-small" href="https://www.linkedin.com/in/rachitratnammudaliar">LinkedIn</a>
-              <a class="btn btn-line btn-small" href="https://rachitratnammudaliar.blogspot.com/">Blog</a>
-              <a class="btn btn-line btn-small" href="mailto:rachit.work@protonmail.com">Email</a>
-            </div>
-            <a class="other card" href="https://rachitratnammudaliar.github.io/Duedial/">
-              <span class="icon b-duedial" aria-hidden="true">D</span>
-              <span><b>Also by Rachit: Duedial</b><br><span class="osub">Subscription tracker for Android and iPhone</span></span>
-            </a>
-            <a class="other card" href="https://rachitratnammudaliar.github.io/Target-Habit-Goal-Tracker/">
-              <span class="icon b-target" aria-hidden="true">T</span>
-              <span><b>Also by Rachit: Target</b><br><span class="osub">Habit and goal tracker for Android and iPhone</span></span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="wrap">
-      <span>© 2026 <a href="https://rachitratnammudaliar.github.io/">Rachit Ratnam Mudaliar</a> | MIT licence</span>
-      <span><a href="https://github.com/rachitratnammudaliar/Kitchtally">Source code</a> | <a href="https://github.com/rachitratnammudaliar/Kitchtally/blob/main/CHANGELOG.md">What’s new</a> | <a href="https://github.com/rachitratnammudaliar/Kitchtally/blob/main/PRIVACY.md">Privacy</a></span>
-    </div>
-  </footer>
+  <div id="root"></div>
+  <noscript><p style="font:16px system-ui;padding:2rem;max-width:40rem">This page needs JavaScript. Download the app from <a href="https://github.com/rachitratnammudaliar/Kitchtally/releases/latest">the latest release on GitHub</a>.</p></noscript>
+  <script src="app.js" defer></script>
 </body>
 </html>
