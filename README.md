@@ -122,3 +122,9 @@ cd ios && xcodegen generate && open Kitchtally.xcodeproj        # iOS (macOS, Xc
 ## Licence
 
 MIT © 2026 Rachit Ratnam Mudaliar
+
+## About the developer
+
+Built by **Rachit Ratnam Mudaliar**, a freelance software developer, bug tester and AI model evaluator in Kaunas, Lithuania. I build websites and Android apps, host them, and test software until it is reliable. Open to part-time and remote work.
+
+[Portfolio](https://rachitmudaliar.dev) · [How hiring me works](https://rachitmudaliar.dev/hire/) · [LinkedIn](https://www.linkedin.com/in/rachitratnammudaliar)
