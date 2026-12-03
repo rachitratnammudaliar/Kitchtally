@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.17.0
 
-Android only.
+Android first; iPhone follows.
 
 - **Meal rhythm:** plan 14 meals a week (Monday brunch, Monday dinner, and so on) in the Week agenda and choose a dish for each. Slide how much of the cooked dish is left. The next meal opens only when it reaches 0%. When every planned meal is finished, start a new week with the same dishes
 
