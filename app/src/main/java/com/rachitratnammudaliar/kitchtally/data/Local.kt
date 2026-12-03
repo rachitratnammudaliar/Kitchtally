@@ -200,6 +200,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("week_plan", "") ?: ""
         set(value) = prefs.edit().putString("week_plan", value).apply()
 
+    /** The meal rhythm: 14 slots, each "dishId:percentLeft". See MealRhythm. */
+    var mealRhythm: String
+        get() = prefs.getString("meal_rhythm", "") ?: ""
+        set(value) = prefs.edit().putString("meal_rhythm", value).apply()
+
     /** A notification before something expires. Off until you turn it on (it asks for permission). */
     var expiryReminders: Boolean
         get() = prefs.getBoolean("expiry_reminders", false)

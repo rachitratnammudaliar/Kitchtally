@@ -24,6 +24,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -68,6 +69,11 @@ fun WeekAgendaScreen(vm: PantryViewModel, state: PantryState?, today: LocalDate,
     var pickingMeal by rememberSaveable { mutableStateOf(false) }
     var editingDish by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    var showRhythm by rememberSaveable { mutableStateOf(false) }
+    if (showRhythm) {
+        MealRhythmScreen(vm, onBack = { showRhythm = false })
+        return
+    }
     val editing = editingDish
     if (editing != null && state != null) {
         DishScreen(vm, state, today, dishes, editing, onDone = { editingDish = null; pickingMeal = false })
@@ -115,6 +121,9 @@ fun WeekAgendaScreen(vm: PantryViewModel, state: PantryState?, today: LocalDate,
                     "Add the meals you'll cook and what each needs, or plan single items by day. The top card shows what to buy.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            item(key = "rhythm") {
+                OutlinedButton(onClick = { showRhythm = true }, modifier = Modifier.fillMaxWidth()) { Text("🍽  Meal rhythm: 14 meals a week") }
             }
             item(key = "buy") {
                 Card(Modifier.fillMaxWidth()) {
