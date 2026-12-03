@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Android only.
+
+- **Meal rhythm:** plan 14 meals a week (Monday brunch, Monday dinner, and so on) in the Week agenda and choose a dish for each. Slide how much of the cooked dish is left. The next meal opens only when it reaches 0%. When every planned meal is finished, start a new week with the same dishes
+
 ## 1.16.1
 - **Cook once, eat several times (iPhone):** same as Android 1.16.0. On a dish, set how many meals one cooking gives. The Week agenda shows "6 meals from 2 cookings". Turn it off in Settings → Meals per cooking.
 - **Fresh start for meals:** the dishes and planned meals you added before are cleared once with this update. Items, purchases, recipes and backups are untouched.

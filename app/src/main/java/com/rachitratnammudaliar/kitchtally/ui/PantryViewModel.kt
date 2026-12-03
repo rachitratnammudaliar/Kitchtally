@@ -27,6 +27,8 @@ import com.rachitratnammudaliar.kitchtally.domain.Dish
 import com.rachitratnammudaliar.kitchtally.domain.MealPlan
 import com.rachitratnammudaliar.kitchtally.domain.Meals
 import com.rachitratnammudaliar.kitchtally.domain.PlannedMeal
+import com.rachitratnammudaliar.kitchtally.domain.MealRhythm
+import com.rachitratnammudaliar.kitchtally.domain.RhythmSlot
 import com.rachitratnammudaliar.kitchtally.domain.WeekPlan
 import com.rachitratnammudaliar.kitchtally.reminders.ExpiryReminders
 import com.rachitratnammudaliar.kitchtally.widget.ShoppingWidget
@@ -88,6 +90,23 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         prefs.cookingOn = on
         _cookingOn.value = on
     }
+
+    private val _rhythm = MutableStateFlow(MealRhythm.decode(prefs.mealRhythm))
+    /** The 14 meal slots and how much of each cooked dish is left. */
+    val rhythm: StateFlow<List<RhythmSlot>> = _rhythm.asStateFlow()
+
+    private fun saveRhythm(next: List<RhythmSlot>) {
+        prefs.mealRhythm = MealRhythm.encode(next)
+        _rhythm.value = next
+    }
+
+    fun rhythmSetDish(slot: Int, dishId: Long) = saveRhythm(MealRhythm.setDish(_rhythm.value, slot, dishId))
+
+    fun rhythmSetLeft(slot: Int, percent: Int) = saveRhythm(MealRhythm.setLeft(_rhythm.value, slot, percent, _dishes.value.map { it.id }.toSet()))
+
+    fun rhythmRestart() = saveRhythm(MealRhythm.restart(_rhythm.value))
+
+    fun rhythmClear() = saveRhythm(MealRhythm.empty())
 
     private val _weekPlan = MutableStateFlow(WeekPlan.decode(prefs.weekPlan))
     /** The week agenda: epoch day to the items planned for it. */
