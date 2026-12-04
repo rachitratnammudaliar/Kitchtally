@@ -610,7 +610,8 @@ private fun PantryList(
                         StatTile((toBuy + state.notes.size).toString(), "to buy", Modifier.weight(1f)) { onTab("shopping") }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("📅  Week agenda") }
+                    val weekPlanningOn by vm.weekPlanningOn.collectAsStateWithLifecycle()
+                    if (weekPlanningOn) Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("📅  Week agenda") }
                     if (cookingOn) {
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = onCook, modifier = Modifier.fillMaxWidth()) { Text("🍳  Cook a meal") }
@@ -1275,7 +1276,9 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                                 },
                             )
                         }
-                        val weeklyBudget by vm.weeklyBudgetMinor.collectAsStateWithLifecycle()
+                        val weeklyBudgetSet by vm.weeklyBudgetMinor.collectAsStateWithLifecycle()
+                        val budgetsOn by vm.budgetsOn.collectAsStateWithLifecycle()
+                        val weeklyBudget = if (budgetsOn) weeklyBudgetSet else 0L
                         if (weeklyBudget > 0) {
                             HorizontalDivider()
                             Text("This week: ${Money.format(week.spentMinor, currency)} of ${Money.format(weeklyBudget, currency)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)

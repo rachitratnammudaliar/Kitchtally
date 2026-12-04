@@ -154,7 +154,7 @@ data class Entry(
 
 object Categories {
     val presets = listOf(
-        "Vegetables", "Fruit", "Staples", "Sauces & spreads", "Dairy & eggs", "Meat & protein",
+        "Vegetables", "Fruit", "Staples", "Stock", "Sauces & spreads", "Dairy & eggs", "Meat & protein",
         "Bread & bakery", "Spices", "Snacks", "Frozen", "Drinks", "Treats & fun", "Personal care", "Health", "Household", "Other",
     )
 
@@ -162,7 +162,11 @@ object Categories {
     fun isWeekendTreat(category: String): Boolean = category.equals("Treats & fun", ignoreCase = true)
 
     /** Things that last a month or more and aren't food: counted in Budget, not in the weekly shop. */
-    fun isLongLasting(category: String): Boolean = category.equals("Personal care", ignoreCase = true) || category.equals("Household", ignoreCase = true)
+    fun isLongLasting(category: String): Boolean =
+        category.equals("Personal care", ignoreCase = true) || category.equals("Household", ignoreCase = true) || isStock(category)
+
+    /** Winter stock: rice, pasta and other grains bought in bulk. Counted per day, off the weekly bill. */
+    fun isStock(category: String): Boolean = category.equals("Stock", ignoreCase = true)
 
     /** Names used before version 1.2, and what they're called now. */
     val renamed = mapOf(
@@ -176,7 +180,7 @@ object Categories {
         "vegetables" to "🥬", "fruit" to "🍎", "staples" to "🌾", "sauces & spreads" to "🥫",
         "dairy & eggs" to "🥛", "meat & protein" to "🍗", "bread & bakery" to "🍞", "spices" to "🌶️",
         "snacks" to "🍪", "drinks" to "🥤", "treats & fun" to "🍫", "personal care" to "🧴", "household" to "🧻", "other" to "📦",
-        "groceries" to "🛒", "frozen" to "❄️", "health" to "💊",
+        "groceries" to "🛒", "frozen" to "❄️", "health" to "💊", "stock" to "🧺",
     )
 
     /** A picture for the category; the user's own categories get a jar. */

@@ -177,6 +177,16 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean("cooking_on", false)
         set(value) = prefs.edit().putBoolean("cooking_on", value).apply()
 
+    /** The Week agenda and the Meal rhythm. On unless you turn it off. */
+    var weekPlanningOn: Boolean
+        get() = prefs.getBoolean("week_planning_on", true)
+        set(value) = prefs.edit().putBoolean("week_planning_on", value).apply()
+
+    /** Weekly and monthly budgets shown on the home page and in the Week agenda. On unless you turn it off. */
+    var budgetsOn: Boolean
+        get() = prefs.getBoolean("budgets_on", true)
+        set(value) = prefs.edit().putBoolean("budgets_on", value).apply()
+
     /** Show "meals per cooking" on dishes and in the agenda. */
     var showMealCount: Boolean
         get() = prefs.getBoolean("show_meal_count", true)

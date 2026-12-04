@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0
+
+Android first; iPhone follows.
+
+- **Winter stock:** a new Stock category for rice, pasta and other grains you buy in bulk. Log the purchase (for example 5 packets for €10) and the item shows which day of the stock you are on, how many are left, and about how many days one lasts. Tap "Finished one" each time you finish a packet: the app learns how long they last, what a day costs and when it runs out. Stock stays off the weekly bill, like other long-lasting items
+- **Switches for planning:** Settings → Features now has "Weekly planning" (Week agenda and Meal rhythm) and "Budgets". Switch them off to hide them; your plans and budget amounts are kept
+
 ## 1.17.0
 
 Android first; iPhone follows.

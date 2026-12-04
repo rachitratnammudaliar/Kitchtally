@@ -91,6 +91,24 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         _cookingOn.value = on
     }
 
+    private val _weekPlanningOn = MutableStateFlow(prefs.weekPlanningOn)
+    /** The Week agenda and Meal rhythm; switch off in Settings → Features. */
+    val weekPlanningOn: StateFlow<Boolean> = _weekPlanningOn.asStateFlow()
+
+    fun setWeekPlanningOn(on: Boolean) {
+        prefs.weekPlanningOn = on
+        _weekPlanningOn.value = on
+    }
+
+    private val _budgetsOn = MutableStateFlow(prefs.budgetsOn)
+    /** Budgets shown or hidden; the amounts you set are kept either way. */
+    val budgetsOn: StateFlow<Boolean> = _budgetsOn.asStateFlow()
+
+    fun setBudgetsOn(on: Boolean) {
+        prefs.budgetsOn = on
+        _budgetsOn.value = on
+    }
+
     private val _rhythm = MutableStateFlow(MealRhythm.decode(prefs.mealRhythm))
     /** The 14 meal slots and how much of each cooked dish is left. */
     val rhythm: StateFlow<List<RhythmSlot>> = _rhythm.asStateFlow()
