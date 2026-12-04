@@ -300,6 +300,7 @@ fun KitchtallyRoot(
             onDone = { route = back.ifEmpty { "item:$id1" } },
         )
         "settings" -> SettingsScreen(vm = vm, currency = currency, onBack = { route = tab })
+        "plan" -> PlanScreen(vm = vm, state = state, today = today, currency = currency, onBack = { route = tab }, onOpen = { route = "item:$it" }, onAdd = { route = "edit:0" }, onAgenda = { route = "agenda" }, onShopping = { tab = "shopping"; route = "shopping" })
         "agenda" -> WeekAgendaScreen(vm = vm, state = state, today = today, onBack = { route = tab })
         "recipe" -> EditRecipeScreen(vm = vm, state = state, id = id1, today = today, onDone = { route = tab })
         else -> MainTabs(
@@ -310,6 +311,7 @@ fun KitchtallyRoot(
             onBuy = { back = tab; route = "buy:$it:0" },
             onSettings = { route = "settings" },
             onAgenda = { route = "agenda" },
+            onPlan = { route = "plan" },
             onEditRecipe = { route = "recipe:$it" },
             openCook = openCook,
             openAdjust = openAdjust,
@@ -332,6 +334,7 @@ private fun MainTabs(
     onBuy: (Long) -> Unit,
     onSettings: () -> Unit,
     onAgenda: () -> Unit = {},
+    onPlan: () -> Unit = {},
     onEditRecipe: (Long) -> Unit = {},
     openCook: Boolean = false,
     openAdjust: Long = 0L,
@@ -431,7 +434,7 @@ private fun MainTabs(
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier)
             "week" -> WeekSummary(vm, s, today, currency, onOpen, modifier)
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
-            else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, modifier, openAdjust, cookingOn)
+            else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn)
         }
     }
 }
@@ -450,6 +453,7 @@ private fun PantryList(
     onCook: () -> Unit,
     onSettings: () -> Unit,
     onAgenda: () -> Unit,
+    onPlan: () -> Unit = {},
     modifier: Modifier,
     openAdjust: Long = 0L,
     cookingOn: Boolean = false,
@@ -561,7 +565,7 @@ private fun PantryList(
     val weekFirst by vm.weekStartDay.collectAsStateWithLifecycle()
     val weekAnchor by vm.weekAnchorDay.collectAsStateWithLifecycle()
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
-    val week = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, categoryOf = { id -> state.item(id)?.category ?: "" })
+    val week = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = { id -> state.item(id)?.category ?: "" })
     val toBuy = toBuyCount(state, today)
     val almostOut = state.items.count { !it.unsure && state.stock(it.id) > 0 && Pantry.status(state.entries(it.id), it.counting(), today) != StockStatus.OK }
 
@@ -612,6 +616,10 @@ private fun PantryList(
                     Spacer(Modifier.height(12.dp))
                     val weekPlanningOn by vm.weekPlanningOn.collectAsStateWithLifecycle()
                     if (weekPlanningOn) Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("📅  Week agenda") }
+                    if (weekPlanningOn) {
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("🧺  Plan: week and winter stock") }
+                    }
                     if (cookingOn) {
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = onCook, modifier = Modifier.fillMaxWidth()) { Text("🍳  Cook a meal") }
@@ -1139,8 +1147,8 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
     val start = Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor).minusWeeks(offset)
     val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
-    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, categoryOf = categoryOf)
-    val previous = Pantry.week(start.minusWeeks(1), state.entriesByItem, isLong = { state.isLong(it) }, categoryOf = categoryOf)
+    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf)
+    val previous = Pantry.week(start.minusWeeks(1), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf)
     val bought = week.items.filter { it.bought > 0 }.sortedBy { state.item(it.itemId)?.name?.lowercase() }
     val used = week.items.filter { it.used > 0 }
 

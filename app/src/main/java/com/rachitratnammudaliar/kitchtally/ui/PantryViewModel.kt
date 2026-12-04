@@ -28,6 +28,9 @@ import com.rachitratnammudaliar.kitchtally.domain.MealPlan
 import com.rachitratnammudaliar.kitchtally.domain.Meals
 import com.rachitratnammudaliar.kitchtally.domain.PlannedMeal
 import com.rachitratnammudaliar.kitchtally.domain.MealRhythm
+import com.rachitratnammudaliar.kitchtally.domain.PlanList
+import com.rachitratnammudaliar.kitchtally.domain.PlannedBuy
+import com.rachitratnammudaliar.kitchtally.domain.ShopLogo
 import com.rachitratnammudaliar.kitchtally.domain.RhythmSlot
 import com.rachitratnammudaliar.kitchtally.domain.WeekPlan
 import com.rachitratnammudaliar.kitchtally.reminders.ExpiryReminders
@@ -72,6 +75,8 @@ data class PantryState(
     /** Face cream, toilet paper, shower gel and the like are counted in Budget, not in the weekly shop. */
     fun isLong(id: Long): Boolean = item(id)?.let { it.longLasting || Categories.isLongLasting(it.category) } == true
 
+    fun isStock(id: Long): Boolean = item(id)?.let { Categories.isStock(it.category) } == true
+
     /** Shop names typed before, newest first, for the shop buttons. */
     val usedShops: List<String> = events.sortedByDescending { it.createdAt }.map { it.shop }.filter { it.isNotBlank() }
     val usedCategories: List<String> = items.map { it.category }
@@ -108,6 +113,35 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         prefs.budgetsOn = on
         _budgetsOn.value = on
     }
+
+    private val _buyPlan = MutableStateFlow(PlanList.decode(prefs.planList))
+    /** What you plan to buy, with estimates; separate from the shopping list. */
+    val buyPlan: StateFlow<List<PlannedBuy>> = _buyPlan.asStateFlow()
+
+    private fun saveBuyPlan(next: List<PlannedBuy>) {
+        prefs.planList = PlanList.encode(next)
+        _buyPlan.value = next
+    }
+
+    private val _shops = MutableStateFlow(PlanList.decodeShops(prefs.shopLogos))
+    /** Shops with their pictures, for "where to buy". */
+    val shops: StateFlow<List<ShopLogo>> = _shops.asStateFlow()
+
+    fun shopSave(shop: ShopLogo) {
+        val next = _shops.value.filter { !it.name.equals(shop.name, ignoreCase = true) } + shop
+        prefs.shopLogos = PlanList.encodeShops(next)
+        _shops.value = next
+    }
+
+    fun shopRemove(name: String) {
+        val next = _shops.value.filter { it.name != name }
+        prefs.shopLogos = PlanList.encodeShops(next)
+        _shops.value = next
+    }
+
+    fun buyAdd(buy: PlannedBuy) = saveBuyPlan(_buyPlan.value + buy)
+    fun buyRemove(index: Int) = saveBuyPlan(_buyPlan.value.filterIndexed { i, _ -> i != index })
+    fun buyClear() = saveBuyPlan(emptyList())
 
     private val _rhythm = MutableStateFlow(MealRhythm.decode(prefs.mealRhythm))
     /** The 14 meal slots and how much of each cooked dish is left. */

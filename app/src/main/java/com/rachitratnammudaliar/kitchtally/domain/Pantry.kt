@@ -604,6 +604,8 @@ object Pantry {
         start: LocalDate,
         entriesByItem: Map<Long, List<Entry>>,
         isLong: (Long) -> Boolean = { false },
+        /** Winter stock: counted in the week by what you finished, not by what you bought. */
+        isStock: (Long) -> Boolean = { false },
         categoryOf: (Long) -> String,
     ): Week {
         val end = start.plusDays(6)
@@ -613,12 +615,13 @@ object Pantry {
             val used = inWeek.filter { it.type == EventType.USED || it.type == EventType.SHARED }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED }.sumOf { it.quantity }
             val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT }
-            val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), boughtEntries.sumOf { it.priceMinor ?: 0 })
+            val spent = if (isStock(id)) stockFinishedMinor(entries, inWeek) else boughtEntries.sumOf { it.priceMinor ?: 0 }
+            val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent)
             if (week.used == 0.0 && week.bought == 0.0) null else week
         }
         // Long-lasting things (face cream, toilet paper) are counted in Budget, not in the weekly shop.
-        val longItems = all.filter { isLong(it.itemId) }.sortedWith(compareByDescending<ItemWeek> { it.spentMinor }.thenByDescending { it.used })
-        val items = all.filter { !isLong(it.itemId) }
+        val longItems = all.filter { isLong(it.itemId) && !isStock(it.itemId) }.sortedWith(compareByDescending<ItemWeek> { it.spentMinor }.thenByDescending { it.used })
+        val items = all.filter { !isLong(it.itemId) || isStock(it.itemId) }
         val timesShared = entriesByItem.values.sumOf { entries ->
             entries.count { it.type == EventType.SHARED && !it.weekDate.isBefore(start) && !it.weekDate.isAfter(end) }
         }
@@ -641,6 +644,15 @@ object Pantry {
                 list.filter { it.type == EventType.BOUGHT && it.craving && !it.weekDate.isBefore(start) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
             },
         )
+    }
+
+    /** What the stock finished in [inWeek] cost: the amount used times the average price paid per unit over everything bought so far. */
+    fun stockFinishedMinor(all: List<Entry>, inWeek: List<Entry>): Long {
+        val paid = all.filter { it.type == EventType.BOUGHT && it.quantity > 0 && it.priceMinor != null }
+        val qty = paid.sumOf { it.quantity }
+        if (qty <= 0) return 0L
+        val used = inWeek.filter { it.type == EventType.USED || it.type == EventType.SHARED }.sumOf { it.quantity }
+        return Math.round(used * paid.sumOf { it.priceMinor ?: 0L } / qty)
     }
 
     data class LongBuy(val itemId: Long, val date: LocalDate, val quantity: Double, val spentMinor: Long)
