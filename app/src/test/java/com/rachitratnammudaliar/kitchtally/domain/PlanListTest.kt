@@ -41,3 +41,16 @@ class ShopListTest {
         assertEquals(shops, PlanList.decodeShops(PlanList.encodeShops(shops)))
     }
 }
+
+class MonthStartTest {
+    private val today = java.time.LocalDate.of(2026, 12, 20)
+
+    @Test fun withoutAButtonItIsTheFirstOfTheMonth() = assertEquals(java.time.LocalDate.of(2026, 12, 1), Pantry.monthStart(today, null))
+
+    @Test fun startNewMonthCountsFromThatDay() {
+        val pressed = java.time.LocalDate.of(2026, 12, 15)
+        assertEquals(pressed, Pantry.monthStart(today, pressed))
+    }
+
+    @Test fun anOldPressFallsBackToTheCalendarMonth() = assertEquals(java.time.LocalDate.of(2026, 12, 1), Pantry.monthStart(today, java.time.LocalDate.of(2026, 11, 10)))
+}

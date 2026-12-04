@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+Android first; iPhone follows.
+
+- **Start new month:** on the Week tab, next to Start new week. One tap starts a new month and a new week from today, so "This week" and "This month" start again from zero. Nothing is deleted: older weeks stay in the history, and Undo brings the old counting back
+
 ## 1.19.0
 
 Android first; iPhone follows.

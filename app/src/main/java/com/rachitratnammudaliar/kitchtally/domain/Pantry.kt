@@ -566,6 +566,13 @@ object Pantry {
      * First day of the week [day] is in. After "Start new week", weeks run seven days from [anchor]
      * (the day you pressed it); before that, from the chosen [first] day of the week.
      */
+    /**
+     * The day "this month" counts from: the calendar month's first day, unless you pressed Start new month less than
+     * a month ago, then that day. Nothing is deleted; older spending stays in the weekly history.
+     */
+    fun monthStart(today: LocalDate, anchor: LocalDate?): LocalDate =
+        if (anchor != null && !anchor.isAfter(today) && anchor.plusMonths(1).isAfter(today)) anchor else today.withDayOfMonth(1)
+
     fun weekStart(day: LocalDate, first: DayOfWeek = DayOfWeek.MONDAY, anchor: LocalDate? = null): LocalDate {
         if (anchor != null && !day.isBefore(anchor)) {
             val weeks = ChronoUnit.DAYS.between(anchor, day) / 7

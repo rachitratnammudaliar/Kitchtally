@@ -396,6 +396,23 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         return before
     }
 
+    private val _monthAnchorDay = MutableStateFlow(prefs.monthAnchorDay)
+    /** The day "Start new month" was pressed (epoch day), or 0. */
+    val monthAnchorDay: StateFlow<Long> = _monthAnchorDay.asStateFlow()
+
+    /** Today becomes day one of a new month and of a new week. Returns the old week and month days, for Undo. */
+    fun startNewMonth(today: LocalDate): Pair<Long, Long> {
+        val before = prefs.weekAnchorDay to prefs.monthAnchorDay
+        setWeekAnchor(today.toEpochDay())
+        setMonthAnchor(today.toEpochDay())
+        return before
+    }
+
+    fun setMonthAnchor(day: Long) {
+        prefs.monthAnchorDay = day
+        _monthAnchorDay.value = day
+    }
+
     fun setWeekAnchor(day: Long) {
         prefs.weekAnchorDay = day
         _weekAnchorDay.value = day

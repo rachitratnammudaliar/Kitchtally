@@ -140,6 +140,11 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putInt("week_start_day", value.coerceIn(1, 7)).apply()
 
     /** The day you pressed "Start new week" (epoch day); 0 = never. Weeks run seven days from it. */
+    /** The day "Start new month" was pressed (epoch day), or 0. */
+    var monthAnchorDay: Long
+        get() = prefs.getLong("month_anchor_day", 0L)
+        set(value) = prefs.edit().putLong("month_anchor_day", value).apply()
+
     var weekAnchorDay: Long
         get() = prefs.getLong("week_anchor_day", 0L)
         set(value) = prefs.edit().putLong("week_anchor_day", value).apply()

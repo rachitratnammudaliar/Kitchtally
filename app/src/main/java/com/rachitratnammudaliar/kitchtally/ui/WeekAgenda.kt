@@ -164,7 +164,7 @@ fun WeekAgendaScreen(vm: PantryViewModel, state: PantryState?, today: LocalDate,
                                 }
                                 val monthly by vm.budgetMinor.collectAsState()
                                 if (monthly > 0) {
-                                    val month = Pantry.spentBetween(state.entriesByItem.filterKeys { !state.isLong(it) }, today.withDayOfMonth(1), today)
+                                    val month = Pantry.spentBetween(state.entriesByItem.filterKeys { !state.isLong(it) }, Pantry.monthStart(today, vm.monthAnchorDay.value.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }), today)
                                     val mLeft = monthly - month - estimate
                                     Text(
                                         if (mLeft >= 0) "Month: ${Money.format(month, currency)} spent + this plan leaves ${Money.format(mLeft, currency)} of ${Money.format(monthly, currency)}."
