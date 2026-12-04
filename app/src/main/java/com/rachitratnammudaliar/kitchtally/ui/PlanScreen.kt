@@ -44,7 +44,24 @@ import com.rachitratnammudaliar.kitchtally.domain.Categories
 import com.rachitratnammudaliar.kitchtally.domain.Money
 import com.rachitratnammudaliar.kitchtally.domain.PlanList
 import com.rachitratnammudaliar.kitchtally.domain.PlannedBuy
+import com.rachitratnammudaliar.kitchtally.domain.ShopLogo
 import com.rachitratnammudaliar.kitchtally.domain.Stock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import java.time.LocalDate
 
 /** Plan the shop: what you will buy this week and what you stock for winter, with estimates, and how the stock is lasting. */
@@ -69,7 +86,13 @@ fun PlanScreen(
     var qty by rememberSaveable { mutableStateOf("") }
     var cost by rememberSaveable { mutableStateOf("") }
     var stock by rememberSaveable { mutableStateOf(false) }
+    var shop by rememberSaveable { mutableStateOf("") }
+    var newShop by rememberSaveable { mutableStateOf(false) }
+    val shops by vm.shops.collectAsState()
+    val context = LocalContext.current
     val estimate = Money.parseToMinor(cost)
+
+    if (newShop) NewShopDialog(onDismiss = { newShop = false }, onSave = { saved -> vm.shopSave(saved); shop = saved.name; newShop = false })
 
     Scaffold(
         topBar = {
@@ -103,9 +126,21 @@ fun PlanScreen(
                             FilterChip(selected = !stock, onClick = { stock = false }, label = { Text("This week") })
                             FilterChip(selected = stock, onClick = { stock = true }, label = { Text("Winter stock") })
                         }
+                        Text("Where to buy", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            shops.forEach { s ->
+                                FilterChip(
+                                    selected = shop == s.name,
+                                    onClick = { shop = if (shop == s.name) "" else s.name },
+                                    label = { Text(s.name) },
+                                    leadingIcon = { ShopPicture(s, 20) },
+                                )
+                            }
+                            OutlinedButton(onClick = { newShop = true }) { Text("+ New shop") }
+                        }
                         Button(
                             onClick = {
-                                vm.planAdd(PlannedBuy(name.trim(), qty.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, estimate ?: 0L, stock))
+                                vm.planAdd(PlannedBuy(name.trim(), qty.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, estimate ?: 0L, stock, shop))
                                 name = ""; qty = ""; cost = ""
                             },
                             enabled = name.isNotBlank(),
@@ -120,11 +155,12 @@ fun PlanScreen(
                 itemsIndexed(plan) { index, buy ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            shops.firstOrNull { it.name == buy.shop }?.let { ShopPicture(it, 40); Spacer(Modifier.width(12.dp)) }
                             Column(Modifier.weight(1f)) {
                                 val q = if (buy.quantity == Math.rint(buy.quantity)) buy.quantity.toLong().toString() else buy.quantity.toString()
                                 Text("$q × ${buy.name}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 Text(
-                                    (if (buy.stock) "Winter stock" else "This week") + if (buy.estimateMinor > 0) " · about ${Money.format(buy.estimateMinor, currency)}" else " · no estimate",
+                                    (if (buy.stock) "Winter stock" else "This week") + (if (buy.shop.isNotBlank()) " · at ${buy.shop}" else "") + if (buy.estimateMinor > 0) " · about ${Money.format(buy.estimateMinor, currency)}" else " · no estimate",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -148,6 +184,14 @@ fun PlanScreen(
                 item { OutlinedButton(onClick = { vm.planClear() }, modifier = Modifier.fillMaxWidth()) { Text("Clear the plan") } }
             }
 
+            if (shops.isNotEmpty()) {
+                item { Text("Shops: ${shops.joinToString(", ") { it.name }}. Tap a shop below to remove it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        shops.forEach { s -> OutlinedButton(onClick = { vm.shopRemove(s.name); if (shop == s.name) shop = "" }) { Text("Remove ${s.name}") } }
+                    }
+                }
+            }
             item { SectionLabel("Winter stock, how it is lasting") }
             val stockItems = state?.items.orEmpty().filter { Categories.isStock(it.category) }
             if (stockItems.isEmpty()) {
@@ -174,6 +218,60 @@ fun PlanScreen(
             item { OutlinedButton(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("Open the Week agenda") } }
         }
     }
+}
+
+/** The shop's picture, small and square; nothing if it has none. */
+@Composable
+private fun ShopPicture(shop: ShopLogo, size: Int) {
+    val context = LocalContext.current
+    val bitmap = remember(shop.file) {
+        if (shop.file.isBlank()) null else runCatching { android.graphics.BitmapFactory.decodeFile(File(context.filesDir, "shops/${shop.file}").path)?.asImageBitmap() }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(bitmap, contentDescription = shop.name, contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)))
+    }
+}
+
+/** Name a shop and pick a picture (its logo) from your photos. The picture is copied into the app, so it needs no permission. */
+@Composable
+private fun NewShopDialog(onDismiss: () -> Unit, onSave: (ShopLogo) -> Unit) {
+    val context = LocalContext.current
+    var shopName by rememberSaveable { mutableStateOf("") }
+    var file by rememberSaveable { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val dir = File(context.filesDir, "shops").also { it.mkdirs() }
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                val bmp = context.contentResolver.openInputStream(uri)?.use {
+                    android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+                if (bmp != null) {
+                    val name = "shop-${System.currentTimeMillis()}.png"
+                    File(dir, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    file = name
+                }
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New shop") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = shopName, onValueChange = { shopName = it }, label = { Text("Shop name, for example Maxima") }, singleLine = true)
+                OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Text(if (file.isBlank()) "Choose a picture" else "Picture chosen. Choose another")
+                }
+                if (file.isNotBlank()) ShopPicture(ShopLogo(shopName, file), 64)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(ShopLogo(shopName.trim(), file)) }, enabled = shopName.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private fun fmt(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.1f".format(v)

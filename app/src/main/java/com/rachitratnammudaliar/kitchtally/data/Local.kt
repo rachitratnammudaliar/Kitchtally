@@ -210,6 +210,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("week_plan", "") ?: ""
         set(value) = prefs.edit().putString("week_plan", value).apply()
 
+    /** Shops you chose pictures for: "name|file" per line. See PlanList. */
+    var shopLogos: String
+        get() = prefs.getString("shop_logos", "") ?: ""
+        set(value) = prefs.edit().putString("shop_logos", value).apply()
+
     /** The plan list: things to buy with a quantity and an estimate. See PlanList. */
     var planList: String
         get() = prefs.getString("plan_list", "") ?: ""

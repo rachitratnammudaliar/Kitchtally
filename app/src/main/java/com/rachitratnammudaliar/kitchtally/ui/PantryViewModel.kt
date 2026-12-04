@@ -30,6 +30,7 @@ import com.rachitratnammudaliar.kitchtally.domain.PlannedMeal
 import com.rachitratnammudaliar.kitchtally.domain.MealRhythm
 import com.rachitratnammudaliar.kitchtally.domain.PlanList
 import com.rachitratnammudaliar.kitchtally.domain.PlannedBuy
+import com.rachitratnammudaliar.kitchtally.domain.ShopLogo
 import com.rachitratnammudaliar.kitchtally.domain.RhythmSlot
 import com.rachitratnammudaliar.kitchtally.domain.WeekPlan
 import com.rachitratnammudaliar.kitchtally.reminders.ExpiryReminders
@@ -120,6 +121,22 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     private fun savePlan(next: List<PlannedBuy>) {
         prefs.planList = PlanList.encode(next)
         _plan.value = next
+    }
+
+    private val _shops = MutableStateFlow(PlanList.decodeShops(prefs.shopLogos))
+    /** Shops with their pictures, for "where to buy". */
+    val shops: StateFlow<List<ShopLogo>> = _shops.asStateFlow()
+
+    fun shopSave(shop: ShopLogo) {
+        val next = _shops.value.filter { !it.name.equals(shop.name, ignoreCase = true) } + shop
+        prefs.shopLogos = PlanList.encodeShops(next)
+        _shops.value = next
+    }
+
+    fun shopRemove(name: String) {
+        val next = _shops.value.filter { it.name != name }
+        prefs.shopLogos = PlanList.encodeShops(next)
+        _shops.value = next
     }
 
     fun planAdd(buy: PlannedBuy) = savePlan(_plan.value + buy)

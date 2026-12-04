@@ -27,3 +27,17 @@ class PlanListTest {
         assertEquals(400L, Pantry.stockFinishedMinor(all, all.filter { it.type == EventType.USED }))
     }
 }
+
+class ShopListTest {
+    @Test fun plannedBuyKeepsItsShop() {
+        val back = PlanList.decode(PlanList.encode(listOf(PlannedBuy("Pasta", 5.0, 1000, true, "Maxima"))))
+        assertEquals("Maxima", back[0].shop)
+    }
+
+    @Test fun oldPlanLinesWithoutAShopStillLoad() = assertEquals("", PlanList.decode("Milk|2.0|250|0")[0].shop)
+
+    @Test fun shopsRoundTrip() {
+        val shops = listOf(ShopLogo("Maxima", "shop-1.png"), ShopLogo("Lidl"))
+        assertEquals(shops, PlanList.decodeShops(PlanList.encodeShops(shops)))
+    }
+}
