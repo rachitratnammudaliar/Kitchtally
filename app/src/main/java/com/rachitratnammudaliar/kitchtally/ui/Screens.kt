@@ -1140,6 +1140,8 @@ private fun SectionTitle(text: String) {
 private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, onOpen: (Long) -> Unit, modifier: Modifier) {
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var undoAnchor by remember { mutableStateOf<Long?>(null) }
+    var undoMonth by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val monthAnchorDay by vm.monthAnchorDay.collectAsStateWithLifecycle()
     val showSpending by vm.showSpending.collectAsStateWithLifecycle()
     val budget by vm.budgetMinor.collectAsStateWithLifecycle()
     val weekFirst by vm.weekStartDay.collectAsStateWithLifecycle()
@@ -1173,13 +1175,19 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             item(key = "new-week") {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (undoAnchor != null) {
+                        if (undoMonth != null) {
+                            Text("New month and new week started today. Everything from today counts in them. Your older weeks are kept.", style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { undoMonth?.let { vm.setWeekAnchor(it.first); vm.setMonthAnchor(it.second) }; undoMonth = null }) { Text("Undo") }
+                        } else if (undoAnchor != null) {
                             Text("New week started today. Everything from today counts in it.", style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { vm.setWeekAnchor(undoAnchor ?: 0L); undoAnchor = null }) { Text("Undo") }
                         } else {
                             Text("Bought your shop for the new week? Start it now and today counts in it.", style = MaterialTheme.typography.bodyMedium)
                             FilledTonalButton(onClick = { undoAnchor = vm.startNewWeek(today) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Start new week")
+                            }
+                            OutlinedButton(onClick = { undoMonth = vm.startNewMonth(today) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Start new month (and a new week)")
                             }
                         }
                     }
@@ -1294,7 +1302,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                             Hint(if (week.spentMinor <= weeklyBudget) "${Money.format(weeklyBudget - week.spentMinor, currency)} left this week" else "${Money.format(week.spentMinor - weeklyBudget, currency)} over this week")
                         }
                         if (budget > 0) {
-                            val monthStart = today.withDayOfMonth(1)
+                            val monthStart = Pantry.monthStart(today, monthAnchorDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) })
                             val month = Pantry.spentBetween(state.entriesByItem.filterKeys { !state.isLong(it) }, monthStart, today)
                             HorizontalDivider()
                             Text("This month: ${Money.format(month, currency)} of ${Money.format(budget, currency)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
