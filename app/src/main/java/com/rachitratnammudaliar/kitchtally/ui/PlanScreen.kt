@@ -50,6 +50,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +80,7 @@ fun PlanScreen(
     onShopping: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    val plan by vm.plan.collectAsState()
+    val plan by vm.buyPlan.collectAsState()
     val budgetsOn by vm.budgetsOn.collectAsState()
     val weeklyBudget by vm.weeklyBudgetMinor.collectAsState()
     var name by rememberSaveable { mutableStateOf("") }
@@ -140,7 +141,7 @@ fun PlanScreen(
                         }
                         Button(
                             onClick = {
-                                vm.planAdd(PlannedBuy(name.trim(), qty.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, estimate ?: 0L, stock, shop))
+                                vm.buyAdd(PlannedBuy(name.trim(), qty.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, estimate ?: 0L, stock, shop))
                                 name = ""; qty = ""; cost = ""
                             },
                             enabled = name.isNotBlank(),
@@ -164,7 +165,7 @@ fun PlanScreen(
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(onClick = { vm.planRemove(index) }) { Text("Remove") }
+                            TextButton(onClick = { vm.buyRemove(index) }) { Text("Remove") }
                         }
                     }
                 }
@@ -181,7 +182,7 @@ fun PlanScreen(
                         }
                     }
                 }
-                item { OutlinedButton(onClick = { vm.planClear() }, modifier = Modifier.fillMaxWidth()) { Text("Clear the plan") } }
+                item { OutlinedButton(onClick = { vm.buyClear() }, modifier = Modifier.fillMaxWidth()) { Text("Clear the plan") } }
             }
 
             if (shops.isNotEmpty()) {

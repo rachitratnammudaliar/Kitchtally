@@ -114,13 +114,13 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         _budgetsOn.value = on
     }
 
-    private val _plan = MutableStateFlow(PlanList.decode(prefs.planList))
+    private val _buyPlan = MutableStateFlow(PlanList.decode(prefs.planList))
     /** What you plan to buy, with estimates; separate from the shopping list. */
-    val plan: StateFlow<List<PlannedBuy>> = _plan.asStateFlow()
+    val buyPlan: StateFlow<List<PlannedBuy>> = _buyPlan.asStateFlow()
 
-    private fun savePlan(next: List<PlannedBuy>) {
+    private fun saveBuyPlan(next: List<PlannedBuy>) {
         prefs.planList = PlanList.encode(next)
-        _plan.value = next
+        _buyPlan.value = next
     }
 
     private val _shops = MutableStateFlow(PlanList.decodeShops(prefs.shopLogos))
@@ -139,9 +139,9 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         _shops.value = next
     }
 
-    fun planAdd(buy: PlannedBuy) = savePlan(_plan.value + buy)
-    fun planRemove(index: Int) = savePlan(_plan.value.filterIndexed { i, _ -> i != index })
-    fun planClear() = savePlan(emptyList())
+    fun buyAdd(buy: PlannedBuy) = saveBuyPlan(_buyPlan.value + buy)
+    fun buyRemove(index: Int) = saveBuyPlan(_buyPlan.value.filterIndexed { i, _ -> i != index })
+    fun buyClear() = saveBuyPlan(emptyList())
 
     private val _rhythm = MutableStateFlow(MealRhythm.decode(prefs.mealRhythm))
     /** The 14 meal slots and how much of each cooked dish is left. */

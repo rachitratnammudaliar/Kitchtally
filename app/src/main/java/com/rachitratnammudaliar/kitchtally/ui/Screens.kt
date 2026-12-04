@@ -434,7 +434,7 @@ private fun MainTabs(
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier)
             "week" -> WeekSummary(vm, s, today, currency, onOpen, modifier)
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
-            else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, modifier, openAdjust, cookingOn, onPlan = onPlan)
+            else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn)
         }
     }
 }
@@ -1255,7 +1255,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 }
             }
             item(key = "long-hint") {
-                val monthLong = Pantry.month(today.withDayOfMonth(1), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf).longMinor
+                val monthLong = Pantry.month(today.withDayOfMonth(1), state.entriesByItem, isLong = { state.isLong(it) }, categoryOf = categoryOf).longMinor
                 Hint(
                     "Face cream, perfume, dishwashing liquid and other things that last a month or more are kept out of the lists above." +
                         if (showSpending && monthLong > 0) " Spent on them this month: ${Money.format(monthLong, currency)}." else "",
