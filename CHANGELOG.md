@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0
+
+Android first; iPhone follows.
+
+- **Plan screen:** a new "Plan: week and winter stock" button on Home. List what you plan to buy with how many and what you expect to pay (5 packets of pasta, about 10.00), marked This week or Winter stock. It adds up the estimates and compares the week with your budget. Below it you see how each stock item is lasting
+- **Stock counts as you finish it:** buying 5 packets of pasta no longer lands in this week's spending. Each packet you finish adds its share of the bill to the week you finished it
+
 ## 1.18.0
 
 Android first; iPhone follows.

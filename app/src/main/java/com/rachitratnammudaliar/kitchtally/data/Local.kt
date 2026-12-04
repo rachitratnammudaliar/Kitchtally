@@ -210,6 +210,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("week_plan", "") ?: ""
         set(value) = prefs.edit().putString("week_plan", value).apply()
 
+    /** The plan list: things to buy with a quantity and an estimate. See PlanList. */
+    var planList: String
+        get() = prefs.getString("plan_list", "") ?: ""
+        set(value) = prefs.edit().putString("plan_list", value).apply()
+
     /** The meal rhythm: 14 slots, each "dishId:percentLeft". See MealRhythm. */
     var mealRhythm: String
         get() = prefs.getString("meal_rhythm", "") ?: ""
