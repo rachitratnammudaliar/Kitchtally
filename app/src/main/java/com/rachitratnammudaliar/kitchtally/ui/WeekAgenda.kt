@@ -102,7 +102,9 @@ fun WeekAgendaScreen(vm: PantryViewModel, state: PantryState?, today: LocalDate,
             .map { (_, l) -> l.first().first to l.maxOf { it.second } }
             .sortedBy { it.first.name.lowercase() }
         val currency by vm.currency.collectAsState()
-        val weeklyBudget by vm.weeklyBudgetMinor.collectAsState()
+        val weeklyBudgetSet by vm.weeklyBudgetMinor.collectAsState()
+        val budgetsOn by vm.budgetsOn.collectAsState()
+        val weeklyBudget = if (budgetsOn) weeklyBudgetSet else 0L
         val weekFirst by vm.weekStartDay.collectAsState()
         val weekAnchor by vm.weekAnchorDay.collectAsState()
         val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }

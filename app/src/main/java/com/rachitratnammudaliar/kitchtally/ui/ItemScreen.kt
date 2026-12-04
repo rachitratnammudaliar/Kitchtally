@@ -255,6 +255,43 @@ fun ItemScreen(
                     }
                 }
             }
+            if (Categories.isStock(item.category)) {
+                val stock = com.rachitratnammudaliar.kitchtally.domain.Stock.summary(entries, today, Pantry.stock(entries), item.step)
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Winter stock", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (stock == null) {
+                            Text("Log a purchase to start counting how long it lasts.", style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            fun n(v: Double) = if (v == Math.rint(v)) v.toLong().toString() else "%.1f".format(v)
+                            InfoRow("Counting", "Day ${stock.dayNumber}", "Bought ${stock.packets.let(::n)} on ${stock.startDay.format(dateFormat)}" + (stock.totalMinor?.let { " for ${Money.format(it, currency)}" } ?: ""))
+                            HorizontalDivider()
+                            InfoRow("Left", "${n(stock.left)} of ${n(stock.packets)}", "${n(stock.finished)} finished")
+                            stock.daysPerPacket?.let {
+                                HorizontalDivider()
+                                InfoRow("Each lasts", "about ${n(Math.round(it * 10) / 10.0)} days", "From the ones you finished")
+                            }
+                            stock.costPerDayMinor?.let {
+                                HorizontalDivider()
+                                InfoRow("Costs", "${Money.format(it, currency)} a day", "The bill spread over the days it lasts")
+                            }
+                            stock.runsOut?.let {
+                                HorizontalDivider()
+                                InfoRow("Runs out around", it.format(dateFormat), "in ${it.toEpochDay() - today.toEpochDay()} days")
+                            }
+                            stock.finishedAfterDays?.let {
+                                HorizontalDivider()
+                                InfoRow("All finished", "after $it days", "That is how long this stock lasted")
+                            }
+                            if (stock.left > 0) {
+                                androidx.compose.material3.FilledTonalButton(onClick = { vm.log(item.id, EventType.USED, item.step) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                    Text("Finished one")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (item.notes.isNotBlank()) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
