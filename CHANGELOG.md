@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0
+
+Android first; iPhone follows.
+
+- **Winter stock is now a switch:** open any item and turn on "Winter stock". It asks how many you need to buy, puts the item on the shopping list as "Stock up: 5", and counts the days it lasts. No special category to find or create. The Stock category still works too. The Plan screen lists everything switched on
+
 ## 1.20.0
 
 Android first; iPhone follows.

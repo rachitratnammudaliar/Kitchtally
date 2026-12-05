@@ -1065,7 +1065,7 @@ private fun BuyCard(
                         Text(row.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         StockPill(stockLabel(row, Pantry.stock(entries)), status(row))
                         Text(
-                            "Usually ${unit.label(buyAmount)}" + (expected?.let { " · ${Money.format(it, currency)}" } ?: "") + (shop.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                            state.stockGoals[row.id]?.takeIf { it > 0 }?.let { goal -> "Stock up: ${unit.label(goal)}" + (expected?.takeIf { buyAmount > 0 }?.let { " · about ${Money.format(Math.round(it * goal / buyAmount), currency)}" } ?: "") } ?: ("Usually ${unit.label(buyAmount)}" + (expected?.let { " · ${Money.format(it, currency)}" } ?: "")) + (shop.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

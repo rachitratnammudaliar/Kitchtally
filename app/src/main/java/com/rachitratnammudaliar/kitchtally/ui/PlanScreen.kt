@@ -194,9 +194,9 @@ fun PlanScreen(
                 }
             }
             item { SectionLabel("Winter stock, how it is lasting") }
-            val stockItems = state?.items.orEmpty().filter { Categories.isStock(it.category) }
+            val stockItems = state?.items.orEmpty().filter { state?.isStock(it.id) == true }
             if (stockItems.isEmpty()) {
-                item { Text("No stock yet. Add an item in the Stock category and log the purchase.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("No stock yet. Open an item and turn on Winter stock.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
                 items(stockItems) { item ->
                     val entries = state?.entries(item.id).orEmpty()
@@ -214,7 +214,6 @@ fun PlanScreen(
                     }
                 }
             }
-            item { OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Add a new item") } }
             item { OutlinedButton(onClick = onShopping, modifier = Modifier.fillMaxWidth()) { Text("Open the shopping list") } }
             item { OutlinedButton(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("Open the Week agenda") } }
         }

@@ -63,6 +63,8 @@ data class PantryState(
     val events: List<Event>,
     val notes: List<ShoppingNote> = emptyList(),
     val recipes: List<Recipe> = emptyList(),
+    /** Items switched to Winter stock, with the amount to buy. */
+    val stockGoals: Map<Long, Double> = emptyMap(),
 ) {
     val eventsByItem: Map<Long, List<Event>> = events.groupBy { it.itemId }
     val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) -> l.map { it.toEntry() } }
@@ -73,9 +75,10 @@ data class PantryState(
     fun stock(id: Long): Double = Pantry.stock(entries(id))
 
     /** Face cream, toilet paper, shower gel and the like are counted in Budget, not in the weekly shop. */
-    fun isLong(id: Long): Boolean = item(id)?.let { it.longLasting || Categories.isLongLasting(it.category) } == true
+    fun isLong(id: Long): Boolean = isStock(id) || item(id)?.let { it.longLasting || Categories.isLongLasting(it.category) } == true
 
-    fun isStock(id: Long): Boolean = item(id)?.let { Categories.isStock(it.category) } == true
+    /** Winter stock: switched on for the item, or in the Stock category. */
+    fun isStock(id: Long): Boolean = id in stockGoals || item(id)?.let { Categories.isStock(it.category) } == true
 
     /** Shop names typed before, newest first, for the shop buttons. */
     val usedShops: List<String> = events.sortedByDescending { it.createdAt }.map { it.shop }.filter { it.isNotBlank() }
@@ -284,9 +287,26 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), _cookingOn) { items, events, notes, recipes, cooking ->
+    private fun decodeGoals(text: String): Map<Long, Double> = text.split(';').mapNotNull { p ->
+        val a = p.split(':')
+        val id = a.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+        id to (a.getOrNull(1)?.toDoubleOrNull() ?: 0.0)
+    }.toMap()
+
+    private val _stockGoals = MutableStateFlow(decodeGoals(prefs.stockGoals))
+
+    /** Switches Winter stock on or off for an item. On: [goal] is how many to buy, and the item goes on the shopping list. */
+    fun setStock(item: Item, on: Boolean, goal: Double = 0.0) {
+        val next = if (on) _stockGoals.value + (item.id to goal.coerceAtLeast(0.0)) else _stockGoals.value - item.id
+        prefs.stockGoals = next.entries.joinToString(";") { "${it.key}:${it.value}" }
+        _stockGoals.value = next
+        if (on) viewModelScope.launch { dao.update((dao.item(item.id) ?: return@launch).copy(refillNeeded = true, hiddenFromList = false)) }
+    }
+
+    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals) { c, s -> c to s }) { items, events, notes, recipes, flags ->
         // With cooking off, recipes are hidden everywhere (the data stays safe).
-        PantryState(items, events, notes, if (cooking) recipes else emptyList())
+        val (cooking, goals) = flags
+        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {

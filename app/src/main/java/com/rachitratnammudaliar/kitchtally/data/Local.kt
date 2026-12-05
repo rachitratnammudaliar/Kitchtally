@@ -220,6 +220,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("shop_logos", "") ?: ""
         set(value) = prefs.edit().putString("shop_logos", value).apply()
 
+    /** Items switched to Winter stock, with how many you plan to buy: "id:amount;id:amount". */
+    var stockGoals: String
+        get() = prefs.getString("stock_goals", "") ?: ""
+        set(value) = prefs.edit().putString("stock_goals", value).apply()
+
     /** The plan list: things to buy with a quantity and an estimate. See PlanList. */
     var planList: String
         get() = prefs.getString("plan_list", "") ?: ""
