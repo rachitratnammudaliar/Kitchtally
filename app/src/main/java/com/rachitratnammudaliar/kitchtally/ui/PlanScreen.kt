@@ -98,7 +98,7 @@ fun PlanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Plan") },
+                title = { Text("Week plan") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
         },
@@ -193,28 +193,6 @@ fun PlanScreen(
                     }
                 }
             }
-            item { SectionLabel("Winter stock, how it is lasting") }
-            val stockItems = state?.items.orEmpty().filter { Categories.isStock(it.category) }
-            if (stockItems.isEmpty()) {
-                item { Text("No stock yet. Add an item in the Stock category and log the purchase.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            } else {
-                items(stockItems) { item ->
-                    val entries = state?.entries(item.id).orEmpty()
-                    val s = Stock.summary(entries, today, com.rachitratnammudaliar.kitchtally.domain.Pantry.stock(entries), item.step)
-                    Card(Modifier.fillMaxWidth().clickable { onOpen(item.id) }) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(
-                                if (s == null) "Not bought yet" else
-                                    "Day ${s.dayNumber} · ${fmt(s.left)} of ${fmt(s.packets)} left" +
-                                        (s.costPerDayMinor?.let { " · ${Money.format(it, currency)} a day" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            item { OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Add a new item") } }
             item { OutlinedButton(onClick = onShopping, modifier = Modifier.fillMaxWidth()) { Text("Open the shopping list") } }
             item { OutlinedButton(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("Open the Week agenda") } }
         }

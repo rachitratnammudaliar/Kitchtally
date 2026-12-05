@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -181,6 +182,28 @@ fun ItemScreen(
                 checked = item.longLasting || Categories.isLongLasting(item.category),
                 onChange = { vm.setLongLasting(item, it) },
             )
+            var askStock by rememberSaveable { mutableStateOf(false) }
+            var stockAmount by rememberSaveable { mutableStateOf("") }
+            val stockOn = state?.isStock(item.id) == true
+            SwitchRow(
+                title = "Winter stock",
+                subtitle = if (stockOn) "Counted by days; its cost counts as you finish it" else "Rice, pasta, grains: buy in bulk and see how long it lasts",
+                checked = stockOn,
+                onChange = { on -> if (on) { stockAmount = state?.stockGoals?.get(item.id)?.takeIf { it > 0 }?.let { if (it == Math.rint(it)) it.toLong().toString() else it.toString() } ?: ""; askStock = true } else vm.setStock(item, false) },
+            )
+            if (askStock) AlertDialog(
+                onDismissRequest = { askStock = false },
+                title = { Text("How many do you need to buy?") },
+                text = {
+                    OutlinedTextField(
+                        value = stockAmount, onValueChange = { stockAmount = it }, singleLine = true,
+                        label = { Text("Amount, for example 5") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    )
+                },
+                confirmButton = { TextButton(onClick = { askStock = false; vm.setStock(item, true, stockAmount.replace(',', '.').toDoubleOrNull() ?: 0.0) }) { Text("Add to my list") } },
+                dismissButton = { TextButton(onClick = { askStock = false }) { Text("Cancel") } },
+            )
             if (!item.longLasting && !Categories.isLongLasting(item.category) && LongLasting.looksLongLasting(entries)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Hint("You buy this about once a month or less. Long-lasting?")
@@ -255,7 +278,7 @@ fun ItemScreen(
                     }
                 }
             }
-            if (Categories.isStock(item.category)) {
+            if (state?.isStock(item.id) == true) {
                 val stock = com.rachitratnammudaliar.kitchtally.domain.Stock.summary(entries, today, Pantry.stock(entries), item.step)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
