@@ -619,7 +619,7 @@ private fun PantryList(
                     if (weekPlanningOn) Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("📅  Week agenda") }
                     if (weekPlanningOn) {
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("🧺  Plan: week and winter stock") }
+                        Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("🧺  Week plan") }
                     }
                     if (cookingOn) {
                         Spacer(Modifier.height(8.dp))

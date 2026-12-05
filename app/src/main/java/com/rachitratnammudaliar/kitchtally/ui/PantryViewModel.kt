@@ -300,7 +300,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         val next = if (on) _stockGoals.value + (item.id to goal.coerceAtLeast(0.0)) else _stockGoals.value - item.id
         prefs.stockGoals = next.entries.joinToString(";") { "${it.key}:${it.value}" }
         _stockGoals.value = next
-        if (on) viewModelScope.launch { dao.update((dao.item(item.id) ?: return@launch).copy(refillNeeded = true, hiddenFromList = false)) }
+        viewModelScope.launch { dao.update((dao.item(item.id) ?: return@launch).copy(refillNeeded = on, hiddenFromList = if (on) false else dao.item(item.id)?.hiddenFromList ?: false)) }
     }
 
     val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals) { c, s -> c to s }) { items, events, notes, recipes, flags ->
