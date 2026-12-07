@@ -108,7 +108,7 @@ fun WeekAgendaScreen(vm: PantryViewModel, state: PantryState?, today: LocalDate,
         val weekFirst by vm.weekStartDay.collectAsState()
         val weekAnchor by vm.weekAnchorDay.collectAsState()
         val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
-        val spent = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = { id -> state.item(id)?.category ?: "" }).spentMinor
+        val spent = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = { id -> state.item(id)?.category ?: "" }, freshFrom = state.weekFresh).spentMinor
         val estimate = short.sumOf { (item, by) -> WeeklyBudget.estimateMinor(Recipes.unitPriceMinor(state.entries(item.id)), by) }
         val unpriced = short.count { Recipes.unitPriceMinor(state.entries(it.first.id)) == null }
         val toAdd = short.filter { !onShoppingList(it.first, state, today) }

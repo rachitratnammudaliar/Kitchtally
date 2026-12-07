@@ -78,9 +78,10 @@ class PantryTest {
         assertEquals(3.0, b.used, 0.0)
         assertEquals(1.0, b.shared, 0.0)
         assertEquals(2.0, b.bought, 0.0)
-        assertEquals(178L, b.spentMinor)
-        assertEquals(1423L, week.spentMinor)
-        assertEquals(1245L, week.spentByCategory["Grains & flour"])
+        // Spending follows what is used up: 3 loaves at the average 89 each, and half the rice bag at 249 a kilo.
+        assertEquals(267L, b.spentMinor)
+        assertEquals(392L, week.spentMinor)
+        assertEquals(125L, week.spentByCategory["Grains & flour"])
         assertEquals(3.5, week.usedTotal, 0.0)
         assertEquals(1.0, week.sharedTotal, 0.0)
         assertEquals(1L, week.items.first().itemId)
@@ -100,10 +101,10 @@ class PantryTest {
         val thisWeek = Pantry.week(start, items) { "Other" }
         val nextWeek = Pantry.week(next, items) { "Other" }
         assertEquals(0, thisWeek.itemsBought)
-        assertEquals(0L, thisWeek.spentMinor)
+        assertEquals(150L, thisWeek.spentMinor)
         assertEquals(1, thisWeek.itemsUsed)
         assertEquals(1, nextWeek.itemsBought)
-        assertEquals(300L, nextWeek.spentMinor)
+        assertEquals(0L, nextWeek.spentMinor)
         // Stock is unaffected: it is in the cupboard now.
         assertEquals(1.0, Pantry.stock(listOf(forNext, usedNow)), 0.0)
     }
@@ -115,7 +116,7 @@ class PantryTest {
         val milk = listOf(Entry(EventType.BOUGHT, start.plusDays(1), 1.0, 85, "IKI"), Entry(EventType.USED, start.plusDays(2), 0.5))
         val items = mapOf(1L to cream, 2L to milk)
         val week = Pantry.week(start, items, isLong = { it == 1L }, categoryOf = { "Other" })
-        assertEquals(85L, week.spentMinor)
+        assertEquals(43L, week.spentMinor)
         assertEquals(1, week.itemsBought)
         assertEquals(1, week.longItems.size)
         assertEquals(1200L, week.longSpentMinor)
@@ -353,7 +354,7 @@ class PantryTest {
         )
         val week = Pantry.week(monday, entries) { "Other" }
         assertEquals(300L, week.cravingMinor)
-        assertEquals(500L, week.spentMinor)
+        assertEquals(0L, week.spentMinor)
     }
 
     @Test
@@ -518,5 +519,28 @@ class PantryTest {
         assertEquals(1, MealPlan.decodeDishes("2\tSabji\t3\t\t").single().meals)
         assertEquals(20, MealPlan.decodeDishes("2\tSabji\t3\t\t99").single().meals)
         assertEquals(4, MealPlan.mealsCovered(listOf(PlannedMeal(1, 0, 9), PlannedMeal(2, 0, 9)), listOf(dish, other)))
+    }
+
+    @Test
+    fun weeklySpendIsWhatYouUseUp() {
+        val monday = java.time.LocalDate.of(2026, 12, 7)
+        val noodles = listOf(Entry(EventType.BOUGHT, monday.minusDays(3), 10.0, 500, "IKI"), Entry(EventType.USED, monday.plusDays(1), 2.0))
+        val ketchup = listOf(Entry(EventType.BOUGHT, monday.minusDays(3), 1.0, 300, "IKI"), Entry(EventType.USED, monday.plusDays(2), 0.5))
+        val week = Pantry.week(monday, mapOf(1L to noodles, 2L to ketchup)) { "Other" }
+        assertEquals(100L, week.items.first { it.itemId == 1L }.spentMinor)
+        assertEquals(150L, week.items.first { it.itemId == 2L }.spentMinor)
+        assertEquals(250L, week.spentMinor)
+    }
+
+    @Test
+    fun aFreshStartIgnoresTheDaysBefore() {
+        val monday = java.time.LocalDate.of(2026, 12, 7)
+        val rice = listOf(Entry(EventType.BOUGHT, monday.minusDays(5), 2.0, 400, "IKI"), Entry(EventType.USED, monday, 1.0), Entry(EventType.USED, monday.plusDays(1), 1.0))
+        val all = Pantry.week(monday, mapOf(1L to rice)) { "Other" }
+        val fresh = Pantry.week(monday, mapOf(1L to rice), categoryOf = { "Other" }, freshFrom = monday.plusDays(1))
+        assertEquals(400L, all.spentMinor)
+        assertEquals(200L, fresh.spentMinor)
+        // Weeks that do not contain the day are untouched.
+        assertEquals(400L, Pantry.week(monday, mapOf(1L to rice), categoryOf = { "Other" }, freshFrom = monday.plusWeeks(2)).spentMinor)
     }
 }

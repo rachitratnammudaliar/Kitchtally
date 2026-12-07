@@ -613,16 +613,21 @@ object Pantry {
         isLong: (Long) -> Boolean = { false },
         /** Winter stock: counted in the week by what you finished, not by what you bought. */
         isStock: (Long) -> Boolean = { false },
+        /** A fresh start: inside the week that contains this day, only that day and later count. */
+        freshFrom: LocalDate? = null,
         categoryOf: (Long) -> String,
     ): Week {
         val end = start.plusDays(6)
+        val from = if (freshFrom != null && !freshFrom.isBefore(start) && !freshFrom.isAfter(end)) freshFrom else start
         val all = entriesByItem.mapNotNull { (id, entries) ->
-            val inWeek = entries.filter { !it.weekDate.isBefore(start) && !it.weekDate.isAfter(end) }
+            val inWeek = entries.filter { !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }
             if (inWeek.isEmpty()) return@mapNotNull null
             val used = inWeek.filter { it.type == EventType.USED || it.type == EventType.SHARED }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED }.sumOf { it.quantity }
             val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT }
-            val spent = if (isStock(id)) stockFinishedMinor(entries, inWeek) else boughtEntries.sumOf { it.priceMinor ?: 0 }
+            // What you spend is what you use up: the amount used times the average price paid per unit.
+            // Long-lasting things stay with Budget and are counted when bought.
+            val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else stockFinishedMinor(entries, inWeek)
             val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent)
             if (week.used == 0.0 && week.bought == 0.0) null else week
         }
@@ -630,7 +635,7 @@ object Pantry {
         val longItems = all.filter { isLong(it.itemId) && !isStock(it.itemId) }.sortedWith(compareByDescending<ItemWeek> { it.spentMinor }.thenByDescending { it.used })
         val items = all.filter { !isLong(it.itemId) || isStock(it.itemId) }
         val timesShared = entriesByItem.values.sumOf { entries ->
-            entries.count { it.type == EventType.SHARED && !it.weekDate.isBefore(start) && !it.weekDate.isAfter(end) }
+            entries.count { it.type == EventType.SHARED && !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }
         }
         val byCategory = items.filter { it.spentMinor > 0 }
             .groupBy { categoryOf(it.itemId) }
@@ -648,7 +653,7 @@ object Pantry {
             longItems = longItems,
             longSpentMinor = longItems.sumOf { it.spentMinor },
             cravingMinor = entriesByItem.values.sumOf { list ->
-                list.filter { it.type == EventType.BOUGHT && it.craving && !it.weekDate.isBefore(start) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
+                list.filter { it.type == EventType.BOUGHT && it.craving && !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
             },
         )
     }

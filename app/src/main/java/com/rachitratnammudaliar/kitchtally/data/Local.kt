@@ -220,6 +220,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("shop_logos", "") ?: ""
         set(value) = prefs.edit().putString("shop_logos", value).apply()
 
+    /** Weekly numbers count from this day (epoch day) in the week that contains it. Default: Monday 7 December 2026. */
+    var weekFreshFrom: Long
+        get() = prefs.getLong("week_fresh_from", 20794L)
+        set(value) = prefs.edit().putLong("week_fresh_from", value).apply()
+
     /** Items switched to Winter stock, with how many you plan to buy: "id:amount;id:amount". */
     var stockGoals: String
         get() = prefs.getString("stock_goals", "") ?: ""
