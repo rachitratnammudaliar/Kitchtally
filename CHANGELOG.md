@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.0
+
+Android first; iPhone follows.
+
+- **Weekly spending follows what you use:** using 2 packets of noodles adds 2 packets' worth to the week, using half a bottle of ketchup adds half the bottle, at the average price you paid. Buying no longer counts by itself. Long-lasting things still count when bought, in Budget
+- **A fresh week from Monday 7 December:** this week starts at zero. Older weeks keep their history
+- **Cleaner home screen:** the Week agenda, Week plan and "Long-lasting, coming up" parts are gone. Use first (best-before) stays
+
 ## 1.21.0
 
 Android first; iPhone follows.

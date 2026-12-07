@@ -65,6 +65,8 @@ data class PantryState(
     val recipes: List<Recipe> = emptyList(),
     /** Items switched to Winter stock, with the amount to buy. */
     val stockGoals: Map<Long, Double> = emptyMap(),
+    /** The weekly numbers start from this day in the week that contains it. */
+    val weekFresh: java.time.LocalDate? = null,
 ) {
     val eventsByItem: Map<Long, List<Event>> = events.groupBy { it.itemId }
     val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) -> l.map { it.toEntry() } }
@@ -306,7 +308,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals) { c, s -> c to s }) { items, events, notes, recipes, flags ->
         // With cooking off, recipes are hidden everywhere (the data stays safe).
         val (cooking, goals) = flags
-        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals)
+        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals, java.time.LocalDate.ofEpochDay(prefs.weekFreshFrom))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {

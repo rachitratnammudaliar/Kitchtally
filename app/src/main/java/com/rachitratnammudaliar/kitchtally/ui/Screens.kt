@@ -527,7 +527,6 @@ private fun PantryList(
     var showOut by rememberSaveable { mutableStateOf(false) }
     val showStrips = filter.isEmpty() && query.isEmpty()
     val needsList = state.items.filter { onShoppingList(it, state, today) }
-    val lowLong = state.items.filter { state.isLong(it.id) && !it.noRebuy && !onShoppingList(it, state, today) && LongLasting.runningLow(state.entries(it.id), it.lastsDays, today) }
     val expiringSoon = state.items.filter { state.stock(it.id) > 0 && daysToExpiry(it)?.let { d -> d <= 7 } == true }.sortedBy { daysToExpiry(it) }
     val chipOptions = listOf("", LOW_CHIP, EXPIRING_CHIP, LONG_GROUP) + categories
     val chipLabel = { key: String ->
@@ -566,7 +565,7 @@ private fun PantryList(
     val weekFirst by vm.weekStartDay.collectAsStateWithLifecycle()
     val weekAnchor by vm.weekAnchorDay.collectAsStateWithLifecycle()
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
-    val week = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = { id -> state.item(id)?.category ?: "" })
+    val week = Pantry.week(Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = { id -> state.item(id)?.category ?: "" }, freshFrom = state.weekFresh)
     val toBuy = toBuyCount(state, today)
     val almostOut = state.items.count { !it.unsure && state.stock(it.id) > 0 && Pantry.status(state.entries(it.id), it.counting(), today) != StockStatus.OK }
 
@@ -615,12 +614,6 @@ private fun PantryList(
                         StatTile((toBuy + state.notes.size).toString(), "to buy", Modifier.weight(1f)) { onTab("shopping") }
                     }
                     Spacer(Modifier.height(12.dp))
-                    val weekPlanningOn by vm.weekPlanningOn.collectAsStateWithLifecycle()
-                    if (weekPlanningOn) Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) { Text("📅  Week agenda") }
-                    if (weekPlanningOn) {
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("🧺  Week plan") }
-                    }
                     if (cookingOn) {
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = onCook, modifier = Modifier.fillMaxWidth()) { Text("🍳  Cook a meal") }
@@ -658,7 +651,7 @@ private fun PantryList(
                 }
             }
         }
-        if (showStrips && (lowLong.isNotEmpty() || expiringSoon.isNotEmpty())) {
+        if (showStrips && expiringSoon.isNotEmpty()) {
             item(key = "coming-up") {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -682,20 +675,6 @@ private fun PantryList(
                                             }
                                         }) { Text("Threw away") }
                                     }
-                                }
-                            }
-                        }
-                        if (lowLong.isNotEmpty()) {
-                            Text("🪥  Long-lasting, coming up", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (expiringSoon.isNotEmpty()) 8.dp else 0.dp))
-                            lowLong.take(4).forEach { it0 ->
-                                val out = LongLasting.runsOutOn(state.entries(it0.id), it0.lastsDays)
-                                val left = out?.let { o -> o.toEpochDay() - today.toEpochDay() } ?: 0L
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(it0.name, style = MaterialTheme.typography.bodyMedium)
-                                        Text(if (left <= 0) "Running low about now" else "Running low in about $left days", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    TextButton(onClick = { vm.setRefillNeeded(it0, true) }) { Text("Add to shop") }
                                 }
                             }
                         }
@@ -1150,8 +1129,8 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
     val start = Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor).minusWeeks(offset)
     val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
-    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf)
-    val previous = Pantry.week(start.minusWeeks(1), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf)
+    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
+    val previous = Pantry.week(start.minusWeeks(1), state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
     val bought = week.items.filter { it.bought > 0 }.sortedBy { state.item(it.itemId)?.name?.lowercase() }
     val used = week.items.filter { it.used > 0 }
 
