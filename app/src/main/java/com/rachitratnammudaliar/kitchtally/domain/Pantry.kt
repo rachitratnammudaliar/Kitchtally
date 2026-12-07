@@ -613,9 +613,9 @@ object Pantry {
         isLong: (Long) -> Boolean = { false },
         /** Winter stock: counted in the week by what you finished, not by what you bought. */
         isStock: (Long) -> Boolean = { false },
-        categoryOf: (Long) -> String,
         /** A fresh start: inside the week that contains this day, only that day and later count. */
         freshFrom: LocalDate? = null,
+        categoryOf: (Long) -> String,
     ): Week {
         val end = start.plusDays(6)
         val from = if (freshFrom != null && !freshFrom.isBefore(start) && !freshFrom.isAfter(end)) freshFrom else start
