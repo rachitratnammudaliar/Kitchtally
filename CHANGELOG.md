@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0
+
+Android first; iPhone follows.
+
+- **A long-used item is spread over the days you used it:** a bag of rice you finish after 12 days adds one twelfth of its cost to each of those days, not the whole cost to the day it ran out. The weekly spend now shows the right amount in each week. Everyday items you use within a week count as before
+
 ## 1.22.0
 
 Android first; iPhone follows.

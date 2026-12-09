@@ -621,15 +621,17 @@ object Pantry {
         val from = if (freshFrom != null && !freshFrom.isBefore(start) && !freshFrom.isAfter(end)) freshFrom else start
         val all = entriesByItem.mapNotNull { (id, entries) ->
             val inWeek = entries.filter { !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }
-            if (inWeek.isEmpty()) return@mapNotNull null
+            // A long-used item finished later still has days in this week, so it may count here with nothing logged.
+            val spreadHere = if (isLong(id) && !isStock(id)) 0L else spendBetween(entries, from, end)
+            if (inWeek.isEmpty() && spreadHere == 0L) return@mapNotNull null
             val used = inWeek.filter { it.type == EventType.USED || it.type == EventType.SHARED }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED }.sumOf { it.quantity }
             val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT }
             // What you spend is what you use up: the amount used times the average price paid per unit.
             // Long-lasting things stay with Budget and are counted when bought.
-            val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else stockFinishedMinor(entries, inWeek)
+            val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else spreadHere
             val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent)
-            if (week.used == 0.0 && week.bought == 0.0) null else week
+            if (week.used == 0.0 && week.bought == 0.0 && spent == 0L) null else week
         }
         // Long-lasting things (face cream, toilet paper) are counted in Budget, not in the weekly shop.
         val longItems = all.filter { isLong(it.itemId) && !isStock(it.itemId) }.sortedWith(compareByDescending<ItemWeek> { it.spentMinor }.thenByDescending { it.used })
@@ -656,6 +658,42 @@ object Pantry {
                 list.filter { it.type == EventType.BOUGHT && it.craving && !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
             },
         )
+    }
+
+    /** A use after a gap this long (days since the last entry) is treated as steady use over those days. */
+    const val SPREAD_AFTER_DAYS = 7L
+    /** The longest stretch one use is spread over. */
+    const val SPREAD_MAX_DAYS = 90L
+
+    /**
+     * What was used up on the days from [from] to [to] cost: the amount used times the average price paid per unit.
+     * When one tap finishes something that lasted weeks (a bag of rice, a bottle of oil), its cost is spread evenly over
+     * the days since the last entry, so the day it ran out does not carry the whole cost.
+     */
+    fun spendBetween(all: List<Entry>, from: LocalDate, to: LocalDate): Long {
+        val paid = all.filter { it.type == EventType.BOUGHT && it.quantity > 0 && it.priceMinor != null }
+        val qty = paid.sumOf { it.quantity }
+        if (qty <= 0) return 0L
+        val paidTotal = paid.sumOf { it.priceMinor ?: 0L }
+        val sorted = all.sortedBy { it.date }
+        var total = 0L
+        sorted.forEachIndexed { i, e ->
+            if (e.type != EventType.USED && e.type != EventType.SHARED) return@forEachIndexed
+            val cost = Math.round(e.quantity * paidTotal / qty)
+            if (cost <= 0L) return@forEachIndexed
+            val previous = if (i > 0) sorted[i - 1].date else e.date
+            val gap = ChronoUnit.DAYS.between(previous, e.date)
+            val days = if (gap >= SPREAD_AFTER_DAYS) minOf(gap, SPREAD_MAX_DAYS) else 1L
+            val base = cost / days
+            val extra = cost % days
+            for (k in 0 until days) {
+                val day = e.date.minusDays(days - 1 - k)
+                if (day.isBefore(from) || day.isAfter(to)) continue
+                // The leftover pennies go to the last days so the parts add up to the whole.
+                total += base + if (k >= days - extra) 1L else 0L
+            }
+        }
+        return total
     }
 
     /** What the stock finished in [inWeek] cost: the amount used times the average price paid per unit over everything bought so far. */
