@@ -543,4 +543,25 @@ class PantryTest {
         // Weeks that do not contain the day are untouched.
         assertEquals(400L, Pantry.week(monday, mapOf(1L to rice), categoryOf = { "Other" }, freshFrom = monday.plusWeeks(2)).spentMinor)
     }
+
+    @Test
+    fun aLongUsedItemSpreadsItsCostOverTheDaysItLasted() {
+        val monday = java.time.LocalDate.of(2026, 12, 7)
+        // A 10-day bag of rice bought on 27 Nov and finished with one tap on Tuesday 8 Dec: 12 days, 1200 paid.
+        val rice = listOf(Entry(EventType.BOUGHT, monday.minusDays(11), 1.0, 1200, "IKI"), Entry(EventType.USED, monday.plusDays(1), 1.0))
+        val thisWeek = Pantry.week(monday, mapOf(1L to rice)) { "Other" }
+        val lastWeek = Pantry.week(monday.minusWeeks(1), mapOf(1L to rice)) { "Other" }
+        // 12 days at 100 a day: Monday and Tuesday are in this week, the other ten before it.
+        assertEquals(200L, thisWeek.spentMinor)
+        assertEquals(1000L, lastWeek.spentMinor)
+        assertEquals(1200L, thisWeek.spentMinor + lastWeek.spentMinor)
+    }
+
+    @Test
+    fun spreadingNeverLosesAPenny() {
+        val day = java.time.LocalDate.of(2026, 12, 1)
+        val oil = listOf(Entry(EventType.BOUGHT, day, 1.0, 1000, "IKI"), Entry(EventType.USED, day.plusDays(9), 1.0))
+        assertEquals(1000L, Pantry.spendBetween(oil, day, day.plusDays(30)))
+        assertEquals(0L, Pantry.spendBetween(oil, day.plusDays(10), day.plusDays(30)))
+    }
 }
