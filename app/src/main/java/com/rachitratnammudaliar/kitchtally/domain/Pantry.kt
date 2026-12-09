@@ -631,7 +631,7 @@ object Pantry {
             // Long-lasting things stay with Budget and are counted when bought.
             val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else spreadHere
             val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent)
-            if (week.used == 0.0 && week.bought == 0.0) null else week
+            if (week.used == 0.0 && week.bought == 0.0 && spent == 0L) null else week
         }
         // Long-lasting things (face cream, toilet paper) are counted in Budget, not in the weekly shop.
         val longItems = all.filter { isLong(it.itemId) && !isStock(it.itemId) }.sortedWith(compareByDescending<ItemWeek> { it.spentMinor }.thenByDescending { it.used })
