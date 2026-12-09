@@ -551,10 +551,13 @@ class PantryTest {
         val rice = listOf(Entry(EventType.BOUGHT, monday.minusDays(11), 1.0, 1200, "IKI"), Entry(EventType.USED, monday.plusDays(1), 1.0))
         val thisWeek = Pantry.week(monday, mapOf(1L to rice)) { "Other" }
         val lastWeek = Pantry.week(monday.minusWeeks(1), mapOf(1L to rice)) { "Other" }
-        // 12 days at 100 a day: Monday and Tuesday are in this week, the other ten before it.
+        // 12 days at 100 a day: Monday and Tuesday are in this week, seven in the week before, three before that.
         assertEquals(200L, thisWeek.spentMinor)
-        assertEquals(1000L, lastWeek.spentMinor)
-        assertEquals(1200L, thisWeek.spentMinor + lastWeek.spentMinor)
+        assertEquals(700L, lastWeek.spentMinor)
+        // The first three days fall in the week before that.
+        val before = Pantry.week(monday.minusWeeks(2), mapOf(1L to rice)) { "Other" }
+        assertEquals(300L, before.spentMinor)
+        assertEquals(1200L, thisWeek.spentMinor + lastWeek.spentMinor + before.spentMinor)
     }
 
     @Test
