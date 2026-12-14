@@ -509,8 +509,9 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("📅  Weekly now shows what you spent buying and what you used (worth) first. Fix any mistake with Edit under Used today. Start a new week or month from the ⋮ menu.")
-                    Text("👆  Swipe sideways on Pantry (Available, Out of stock, All items) and To buy (To buy, Bought this week, Skipped).")
+                    Text("🎨  Themes: Herb, Berry, Citrus, Midnight or Wallpaper, in Settings under Look.")
+                    Text("🛒  Each item has one On the shopping list choice: Automatic, Add now, Not sure or No need again.")
+                    Text("📅  Weekly: tap Spent buying to see every purchase. Your week in short shows what you used most, cravings and what you threw away.")
                 }
             },
             confirmButton = { TextButton(onClick = { showNew = false; vm.markWhatsNewSeen() }) { Text("Got it") } },
@@ -648,7 +649,12 @@ private fun PantryList(
                             }
                         }
                         if (cookingOn) {
-                            item(key = "cook") { Button(onClick = onCook, modifier = Modifier.fillMaxWidth()) { Text("🍳  Cook a meal") } }
+                            item(key = "cook") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = onCook, modifier = Modifier.weight(1f)) { Text("🍳  Cook a meal") }
+                                    OutlinedButton(onClick = onAgenda, modifier = Modifier.weight(1f)) { Text("📅  Week agenda") }
+                                }
+                            }
                         }
                         if (showStrips && expiringSoon.isNotEmpty()) {
                             item(key = "coming-up") {

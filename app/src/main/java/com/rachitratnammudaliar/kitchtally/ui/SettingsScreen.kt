@@ -157,7 +157,7 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             val weekPlanningOn by vm.weekPlanningOn.collectAsStateWithLifecycle()
             val budgetsOn by vm.budgetsOn.collectAsStateWithLifecycle()
             SwitchRow("Budgets", "Weekly and monthly budgets on the home page and in the Week agenda. Off hides them; the amounts are kept", budgetsOn) { vm.setBudgetsOn(it) }
-            SwitchRow("Cooking and planning", "Recipes, Cook a meal, the Week agenda and meals per cooking. Off hides them all; your recipes and plans are kept", cookingOn) { vm.setCookingOn(it); vm.setWeekPlanningOn(it); vm.setShowMealCount(it) }
+            SwitchRow("Cooking and planning", "The Recipes tab, plus Cook a meal and Week agenda on Pantry. Off hides them; your recipes and plans are kept", cookingOn) { vm.setCookingOn(it); vm.setWeekPlanningOn(it); vm.setShowMealCount(it) }
             val expiryOn by vm.expiryOn.collectAsStateWithLifecycle()
             val expiryDays by vm.expiryDays.collectAsStateWithLifecycle()
             val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
