@@ -50,11 +50,11 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 
 ## Features
 
-**Pantry**
+**Pantry** (swipe between Available, Out of stock and All items)
 - Items with a photo (camera or gallery), category, and how they're counted: pieces, packets, bottles, boxes, bags, **% left**, grams, kg, ml or litres
 - **% left** for bread, oil, ketchup and opened packets: "80% left", "Full". Each − takes off 25% (or your own amount, like 5% for oil), and tapping the amount lets you pick 100 / 75 / 50 / 25% / Empty
 - **Meals:** switch on "Count meals" and say how many meals something makes (1 pack of spaghetti = 4 meals, 5 onions = 8). Items then show "4 pieces left · about 6 meals", and turn red when one meal is left. Off for salt, oil and spices
-- **🍳 Cook a meal:** tick what you're cooking with and tap Cooked. One meal comes off each item, or one tap for things like oil, in one go
+- **🍳 Cook a meal** (turn on Cooking and planning in Settings): tick what you're cooking with and tap Cooked. One meal comes off each item, or one tap for things like oil, in one go
 - **"Almost out"** under any item at its low point (25% for % items, or the number of meals you choose). No notifications, just the line
 - **＋** adds one more (a full one for % items, a whole pack for eggs, the bag size you usually buy for kilos and grams). **−** uses the item's amount per tap. **Shared** counts cooking with friends, quantity only
 - **Any amount:** tap the amount to use, share or buy any number, or set what's left after counting
@@ -73,19 +73,24 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - **Tick as you shop, then Done shopping** logs everything you bought in one tap
 - **Share** the list as text to WhatsApp or anywhere
 - Type anything at the top, like candles or foil. Typing a pantry item's name marks that item instead
-- **More** moves an item to ASAP, Priority or Anytime, and **Hide until I buy it** hides an item until you next buy it; **Not sure to buy again** keeps it off the list for good
+- **More** moves an item to ASAP, Priority or Anytime, and **Hide until I buy it** hides an item until you next buy it
+- Each item has one **On the shopping list** choice: Automatic, Add now, Not sure, or No need again (shown last under All items)
+- Swipe between **To buy**, **Bought this week** and **Skipped**
 - An estimate of the total at last prices
 
 **Weekly** (seven days from the day you choose, Monday by default)
-- Opens with what's **new this week**: what you bought and what you used
-- **Money stays out of sight** until you tap Show spending. Then: spent this week, compared with the week before, by category, and an optional monthly budget
-- **Start new week:** one tap on Weekly. Today becomes day one, so a shop you did on the last day counts in the new week
+- **Money first:** what you spent buying this week (tap it to see every purchase) and what the things you used are worth, compared with the week before, by category, and an optional budget
+- **Used today** with Edit, to fix a wrong amount or delete a use on the spot
+- **Your week in short:** what you used most, cravings and what you threw away
+- **Start new week or month** from the ⋮ menu. From the exact moment you tap it, what you used earlier that day stops counting in the new week
 - **Long-lasting things** (face cream, perfume, dishwashing liquid) have their own section, outside the weekly lists
 - Go back to any earlier week
 
 **Home screen widget** (Android): how many things are on your To buy list and what's almost out. Tap it to open the list.
 
 **Categories:** 🥬 Vegetables, 🍎 Fruit, 🌾 Staples, 🥫 Sauces & spreads, 🥛 Dairy & eggs, 🍗 Meat & protein, 🍞 Bread & bakery, 🌶️ Spices, 🍪 Snacks, 🥤 Drinks, 🧴 Personal care, 🧻 Household, 📦 Other, or your own. Type a name and Kitchtally picks the category, how it's counted, how long it lasts and whether to count meals: "Oil" becomes Staples, % left; "Potato" becomes Vegetables, pieces, counting meals.
+
+**Themes:** Herb, Berry, Citrus, Midnight (true black) or Wallpaper (your phone's colours, Android 12+), in Light, Dark or Auto.
 
 **Backup:** export to a file and import it on a new phone, Android or iPhone. Photos stay on the phone.
 
