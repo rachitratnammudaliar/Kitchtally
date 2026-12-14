@@ -104,9 +104,7 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionLabel("Spending")
-            val showSpending by vm.showSpending.collectAsStateWithLifecycle()
             val budget by vm.budgetMinor.collectAsStateWithLifecycle()
-            SwitchRow("Show spending on Weekly", "Off keeps money out of sight until you tap Show spending", showSpending) { vm.setShowSpending(it) }
             val weeklyBudget by vm.weeklyBudgetMinor.collectAsStateWithLifecycle()
             var weeklyText by rememberSaveable { mutableStateOf(if (weeklyBudget > 0) Money.minorToInput(weeklyBudget) else "") }
             val weeklyValue = if (weeklyText.isBlank()) 0L else Money.parseToMinor(weeklyText)

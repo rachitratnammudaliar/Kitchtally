@@ -145,6 +145,11 @@ class Prefs(context: Context) {
         get() = prefs.getLong("month_anchor_day", 0L)
         set(value) = prefs.edit().putLong("month_anchor_day", value).apply()
 
+    /** The exact moment (millis) "Start new week" was tapped. Uses logged earlier that day are left out of the new week. */
+    var weekStartedAtMs: Long
+        get() = prefs.getLong("week_started_at_ms", 0L)
+        set(value) = prefs.edit().putLong("week_started_at_ms", value).apply()
+
     var weekAnchorDay: Long
         get() = prefs.getLong("week_anchor_day", 0L)
         set(value) = prefs.edit().putLong("week_anchor_day", value).apply()

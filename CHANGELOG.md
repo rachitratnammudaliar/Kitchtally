@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.0
+
+Android first; iPhone follows.
+
+- **Swipe pages instead of scrolling:** Pantry has Available, Out of stock and All items. To buy has To buy, Bought this week and Skipped. Tap a label or swipe, like a photo carousel
+- **All items:** every kind of item together, grouped by type, with the things you don't need to buy again at the very end. They no longer show under Out of stock
+- **Weekly puts money first:** what you spent buying this week and what the things you used are worth, then Used today with Edit. Fix a wrong amount or delete a use on the spot. Tap a purchase under Bought this week to fix its amount or price
+- **Start new week or month from the ⋮ menu** on Weekly, with a check and Undo. From the exact moment you start, what you used earlier that day stops counting in Used this week and in the cost. Nothing is deleted and your stock stays right
+- **Cleaner Pantry:** the "pantry is stocked", "needs buying" and "bought new" boxes are gone, and so is the Show spending switch (money is always shown on Weekly)
+
 ## 1.23.0
 
 Android first; iPhone follows.
