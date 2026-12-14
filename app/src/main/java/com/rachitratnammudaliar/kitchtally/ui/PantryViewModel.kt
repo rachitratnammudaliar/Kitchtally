@@ -67,9 +67,18 @@ data class PantryState(
     val stockGoals: Map<Long, Double> = emptyMap(),
     /** The weekly numbers start from this day in the week that contains it. */
     val weekFresh: java.time.LocalDate? = null,
+    /** The moment "Start new week" was tapped, or 0: uses logged earlier that same day are left out of the new week. */
+    val weekCutoffMs: Long = 0,
 ) {
+    private val cutoffDay: java.time.LocalDate? = weekCutoffMs.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
     val eventsByItem: Map<Long, List<Event>> = events.groupBy { it.itemId }
-    val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) -> l.map { it.toEntry() } }
+    val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) ->
+        l.map { e ->
+            val entry = e.toEntry()
+            val use = entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.USED || entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.SHARED
+            if (use && cutoffDay != null && entry.date == cutoffDay && e.createdAt < weekCutoffMs) entry.copy(uncounted = true) else entry
+        }
+    }
 
     fun entries(id: Long): List<Entry> = entriesByItem[id].orEmpty()
     fun events(id: Long): List<Event> = eventsByItem[id].orEmpty()
@@ -305,10 +314,19 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.update((dao.item(item.id) ?: return@launch).copy(refillNeeded = on, hiddenFromList = if (on) false else dao.item(item.id)?.hiddenFromList ?: false)) }
     }
 
-    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals) { c, s -> c to s }) { items, events, notes, recipes, flags ->
+    /** The moment the current week was started, but only while that week is still the one begun that day (an Undo drops it). */
+    private fun effectiveCutoff(): Long {
+        val ms = prefs.weekStartedAtMs
+        if (ms <= 0L || prefs.weekAnchorDay <= 0L) return 0L
+        val day = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        return if (day == prefs.weekAnchorDay) ms else 0L
+    }
+    private val _cutoffMs = MutableStateFlow(effectiveCutoff())
+
+    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals, _cutoffMs) { c, s, m -> Triple(c, s, m) }) { items, events, notes, recipes, flags ->
         // With cooking off, recipes are hidden everywhere (the data stays safe).
-        val (cooking, goals) = flags
-        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals, java.time.LocalDate.ofEpochDay(prefs.weekFreshFrom))
+        val (cooking, goals, cutoff) = flags
+        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals, java.time.LocalDate.ofEpochDay(prefs.weekFreshFrom), cutoff)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -414,6 +432,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     /** Today becomes day one of a new week. Returns the old anchor, for Undo. */
     fun startNewWeek(today: LocalDate): Long {
         val before = prefs.weekAnchorDay
+        prefs.weekStartedAtMs = System.currentTimeMillis()
         setWeekAnchor(today.toEpochDay())
         return before
     }
@@ -425,6 +444,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     /** Today becomes day one of a new month and of a new week. Returns the old week and month days, for Undo. */
     fun startNewMonth(today: LocalDate): Pair<Long, Long> {
         val before = prefs.weekAnchorDay to prefs.monthAnchorDay
+        prefs.weekStartedAtMs = System.currentTimeMillis()
         setWeekAnchor(today.toEpochDay())
         setMonthAnchor(today.toEpochDay())
         return before
@@ -438,6 +458,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     fun setWeekAnchor(day: Long) {
         prefs.weekAnchorDay = day
         _weekAnchorDay.value = day
+        _cutoffMs.value = effectiveCutoff()
     }
 
     /** Where a purchase made right now should start counting, or null for this week. */
@@ -793,6 +814,22 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             dao.deleteEvent(event.id)
             withContext(Dispatchers.IO) { PhotoStore.delete(getApplication(), event.receiptFile) }
+        }
+    }
+
+    /** Delete one logged entry (a use or a purchase). [onUndo] brings it back exactly as it was. */
+    fun removeEvent(event: Event, onDone: (undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            dao.deleteEvent(event.id)
+            onDone { viewModelScope.launch { dao.insert(event) } }
+        }
+    }
+
+    /** Fix one logged entry on the spot: its amount, and for a purchase its price. */
+    fun editEvent(event: Event, quantity: Double, priceMinor: Long?, onDone: (undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            dao.update(event.copy(quantity = quantity, priceMinor = if (event.type == "BOUGHT") priceMinor else event.priceMinor))
+            onDone { viewModelScope.launch { dao.update(event) } }
         }
     }
 
