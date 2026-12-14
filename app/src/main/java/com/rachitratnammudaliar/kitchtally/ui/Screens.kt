@@ -1181,6 +1181,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var pickItem by rememberSaveable { mutableLongStateOf(0L) }
     var editing by rememberSaveable { mutableLongStateOf(0L) }
+    var showBought by rememberSaveable { mutableStateOf(false) }
     val monthAnchorDay by vm.monthAnchorDay.collectAsStateWithLifecycle()
     val budget by vm.budgetMinor.collectAsStateWithLifecycle()
     val weekFirst by vm.weekStartDay.collectAsStateWithLifecycle()
@@ -1195,11 +1196,42 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val usedTodayWorth = usedToday.sumOf { it.worthMinor }
     fun usesOf(itemId: Long): List<Event> = state.events(itemId).filter { (it.type == "USED" || it.type == "SHARED") && it.epochDay == today.toEpochDay() }.sortedBy { it.createdAt }
     val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+    val weekBought = state.events
+        .filter { it.type == "BOUGHT" && it.toEntry().weekDate.let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
+        .sortedByDescending { it.createdAt }
+    val thrownAway = state.events.filter { it.note == "Threw away" && LocalDate.ofEpochDay(it.epochDay).let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
     val startedText = if (offset == 0L && state.weekCutoffMs > 0) {
         val moment = java.time.Instant.ofEpochMilli(state.weekCutoffMs).atZone(java.time.ZoneId.systemDefault())
         "Counting from " + moment.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + moment.format(clock)
     } else null
 
+    if (showBought) {
+        AlertDialog(
+            onDismissRequest = { showBought = false },
+            title = { Text("Bought this week") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    if (weekBought.isEmpty()) item { Text("Nothing bought yet this week.") }
+                    weekBought.forEach { e ->
+                        val thing = state.item(e.itemId) ?: return@forEach
+                        item(key = e.id) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { showBought = false; editing = e.id }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(thing.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(thing.unitValue().label(e.quantity), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(e.priceMinor?.let { Money.format(it, currency) } ?: "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBought = false }) { Text("Close") } },
+        )
+    }
     // Which entry to fix: one tap goes straight to its editor, several ask first.
     state.item(pickItem)?.let { thing ->
         val uses = usesOf(thing.id)
@@ -1254,10 +1286,10 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 val on = MaterialTheme.colorScheme.onPrimaryContainer
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { showBought = true }) {
                             Text("Spent buying", style = MaterialTheme.typography.labelLarge, color = on)
                             Text(Money.format(week.boughtMinor, currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = on)
-                            Text("this week", style = MaterialTheme.typography.bodySmall, color = on)
+                            Text("this week · tap to see", style = MaterialTheme.typography.bodySmall, color = on)
                         }
                         Column(Modifier.weight(1f)) {
                             Text("Used, worth", style = MaterialTheme.typography.labelLarge, color = on)
@@ -1278,6 +1310,25 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                         )
                     }
                     if (week.cravingMinor > 0) Text("🍫 ${Money.format(week.cravingMinor, currency)} on cravings (could have skipped)", style = MaterialTheme.typography.bodyMedium, color = on)
+                }
+            }
+        }
+        item(key = "review") {
+            val top = week.spentByCategory.entries.maxByOrNull { it.value }
+            val lines = buildList {
+                if (top != null) add("${Categories.emojiFor(top.key)} Most used: ${top.key}, worth ${Money.format(top.value, currency)}")
+                if (week.cravingMinor > 0) add("🍫 Cravings: ${Money.format(week.cravingMinor, currency)}")
+                if (thrownAway.isNotEmpty()) {
+                    val names = thrownAway.mapNotNull { state.item(it.itemId)?.name }.distinct()
+                    add("🗑️ Thrown away: " + names.take(3).joinToString(", ") + if (names.size > 3) " and ${names.size - 3} more" else "")
+                }
+            }
+            if (lines.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Your week in short", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
                 }
             }
         }

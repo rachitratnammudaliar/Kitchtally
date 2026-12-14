@@ -434,8 +434,11 @@ fun EditItemScreen(vm: PantryViewModel, state: PantryState?, id: Long, onDone: (
                 Hint("Eggs: count them in pieces and set packs of 10. Then ＋ adds a whole pack and − takes one egg.")
             }
 
-            SwitchRow("Refill needed", "Put it on the shopping list now", refill) { refill = it; if (it) unsure = false }
-            SwitchRow("Not sure to buy again", "Never put it on the shopping list until you switch this off", unsure) { unsure = it; if (it) refill = false }
+            SectionLabel("On the shopping list")
+            val listChoices = listOf(com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus.AUTO, com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus.ADD, com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus.UNSURE)
+            val listNow = if (unsure) listChoices[2] else if (refill) listChoices[1] else listChoices[0]
+            ChipRow(listChoices, listNow, { it.label }, { refill = it.refillNeeded; unsure = it.unsure })
+            Hint(listNow.hint)
             SwitchRow("Long-lasting", "Toothpaste, vitamins, detergent: kept out of the weekly bill and tracked on their own", longLasting) { longLasting = it }
             if (longLasting) {
                 OutlinedTextField(

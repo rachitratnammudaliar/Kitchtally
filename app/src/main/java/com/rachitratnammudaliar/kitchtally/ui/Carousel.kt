@@ -86,12 +86,16 @@ fun PagerTabs(labels: List<String>, counts: List<Int>, pager: PagerState, modifi
 @Composable
 fun EditEventDialog(event: Event, item: Item, currency: String, onDismiss: () -> Unit, onSave: (quantity: Double, priceMinor: Long?) -> Unit, onDelete: () -> Unit) {
     val bought = event.type == "BOUGHT"
-    var qty by remember { mutableStateOf(com.rachitratnammudaliar.kitchtally.domain.Qty.round(event.quantity).toString().removeSuffix(".0")) }
+    val unit = item.unitValue()
+    // % items are typed as a percentage (25 for a quarter), everything else in its own unit.
+    val shown = if (unit.isLevel) event.quantity * 100.0 else event.quantity
+    var qty by remember { mutableStateOf(com.rachitratnammudaliar.kitchtally.domain.Qty.round(shown).toString().removeSuffix(".0")) }
     var price by remember { mutableStateOf(event.priceMinor?.let { Money.minorToInput(it) } ?: "") }
     val qtyValue = qty.trim().replace(',', '.').toDoubleOrNull()
     val priceValue = if (price.isBlank()) null else Money.parseToMinor(price)
     val priceOk = !bought || price.isBlank() || priceValue != null
     val ok = qtyValue != null && qtyValue > 0.0 && qtyValue < 100_000.0 && priceOk
+    val amountLabel = if (unit.isLevel) "Amount (% of a full one)" else "Amount (${unit.plural})"
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text((if (bought) "Bought " else "Used ") + item.name) },
@@ -99,7 +103,7 @@ fun EditEventDialog(event: Event, item: Item, currency: String, onDismiss: () ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Now: ${item.unitValue().label(event.quantity)}" + (if (bought && event.priceMinor != null) " for ${Money.format(event.priceMinor, currency)}" else ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    value = qty, onValueChange = { qty = it.take(8) }, label = { Text("Amount") }, singleLine = true,
+                    value = qty, onValueChange = { qty = it.take(8) }, label = { Text(amountLabel) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
                 if (bought) {
@@ -110,7 +114,7 @@ fun EditEventDialog(event: Event, item: Item, currency: String, onDismiss: () ->
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(qtyValue ?: event.quantity, priceValue) }, enabled = ok) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(qtyValue?.let { if (unit.isLevel) it / 100.0 else it } ?: event.quantity, priceValue) }, enabled = ok) { Text("Save") } },
         dismissButton = {
             Row {
                 TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }

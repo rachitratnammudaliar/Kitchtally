@@ -16,6 +16,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val saved = com.rachitratnammudaliar.kitchtally.data.Prefs(applicationContext)
+        com.rachitratnammudaliar.kitchtally.ui.ThemeChoice.name = saved.themeName
+        com.rachitratnammudaliar.kitchtally.ui.ThemeChoice.mode = saved.themeMode
         // Debug builds accept extras to show sample data and open a screen, for screenshots.
         val demo = BuildConfig.DEBUG && intent.getBooleanExtra("kitchtally.demo", false)
         val start = if (BuildConfig.DEBUG) intent.getStringExtra("kitchtally.screen") ?: openTab(intent) else openTab(intent)

@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,11 +77,78 @@ private val Dark = darkColorScheme(
     surface = Color(0xFF101510),
 )
 
+/** The colours the person picked, readable from anywhere. Set from Settings, saved in Prefs. */
+object ThemeChoice {
+    var name by androidx.compose.runtime.mutableStateOf("herb")
+    var mode by androidx.compose.runtime.mutableStateOf("auto")
+}
+
+val themeNames = listOf("dynamic", "herb", "berry", "citrus", "midnight")
+
+fun themeLabel(name: String): String = when (name) {
+    "dynamic" -> "🎨 Wallpaper"
+    "herb" -> "🌿 Herb"
+    "berry" -> "🍓 Berry"
+    "citrus" -> "🍋 Citrus"
+    else -> "🌙 Midnight"
+}
+
+private val BerryLight = lightColorScheme(
+    primary = Color(0xFF8E2C5A), onPrimary = Color.White, primaryContainer = Color(0xFFFFD9E6), onPrimaryContainer = Color(0xFF3B0020),
+    secondary = Color(0xFF7A5A00), secondaryContainer = Color(0xFFFFE0B2),
+    background = Color(0xFFFFF8F9), surface = Color(0xFFFFF8F9), surfaceVariant = Color(0xFFF5E1E8), surfaceContainerLow = Color(0xFFFBEFF3),
+)
+private val BerryDark = darkColorScheme(
+    primary = Color(0xFFFFB1CC), onPrimary = Color(0xFF5A0F34), primaryContainer = Color(0xFF7A2A4C), onPrimaryContainer = Color(0xFFFFD9E6),
+    secondary = Color(0xFFF4BC6B), secondaryContainer = Color(0xFF684300),
+    background = Color(0xFF1A1114), surface = Color(0xFF1A1114), surfaceVariant = Color(0xFF3A2A31), surfaceContainerLow = Color(0xFF22181C),
+)
+private val CitrusLight = lightColorScheme(
+    primary = Color(0xFF4C6A00), onPrimary = Color.White, primaryContainer = Color(0xFFD6F27A), onPrimaryContainer = Color(0xFF141F00),
+    secondary = Color(0xFF8A5A00), secondaryContainer = Color(0xFFFFDDB3),
+    background = Color(0xFFFBFBEF), surface = Color(0xFFFBFBEF), surfaceVariant = Color(0xFFE8EBD2), surfaceContainerLow = Color(0xFFF2F4E2),
+)
+private val CitrusDark = darkColorScheme(
+    primary = Color(0xFFBCD65D), onPrimary = Color(0xFF253500), primaryContainer = Color(0xFF384D00), onPrimaryContainer = Color(0xFFD6F27A),
+    secondary = Color(0xFFF4BC6B), secondaryContainer = Color(0xFF684300),
+    background = Color(0xFF12140A), surface = Color(0xFF12140A), surfaceVariant = Color(0xFF303522), surfaceContainerLow = Color(0xFF191C0F),
+)
+private val MidnightLight = lightColorScheme(
+    primary = Color(0xFF006A60), onPrimary = Color.White, primaryContainer = Color(0xFF9CF2E3), onPrimaryContainer = Color(0xFF00201C),
+    secondary = Color(0xFF8A5A00), secondaryContainer = Color(0xFFFFDDB3),
+    background = Color(0xFFF4FBF9), surface = Color(0xFFF4FBF9), surfaceVariant = Color(0xFFDAE5E1), surfaceContainerLow = Color(0xFFEAF3F0),
+)
+private val MidnightDark = darkColorScheme(
+    primary = Color(0xFF6FD6C7), onPrimary = Color(0xFF003731), primaryContainer = Color(0xFF00504A), onPrimaryContainer = Color(0xFF9CF2E3),
+    secondary = Color(0xFFF4BC6B), secondaryContainer = Color(0xFF684300),
+    background = Color(0xFF000000), surface = Color(0xFF050A0A), surfaceVariant = Color(0xFF1B2826), surfaceContainerLow = Color(0xFF0B1211),
+)
+
+/** True when the colours in use are dark, whatever the phone itself is set to. */
+@Composable
+fun appIsDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
 @Composable
 fun KitchtallyTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    // Always Kitchtally's own green, not the phone's wallpaper colours.
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    val system = isSystemInDarkTheme()
+    val dark = when (ThemeChoice.mode) { "light" -> false; "dark" -> true; else -> system }
+    val context = LocalContext.current
+    val scheme = when {
+        ThemeChoice.name == "dynamic" && android.os.Build.VERSION.SDK_INT >= 31 ->
+            if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
+        ThemeChoice.name == "berry" -> if (dark) BerryDark else BerryLight
+        ThemeChoice.name == "citrus" -> if (dark) CitrusDark else CitrusLight
+        ThemeChoice.name == "midnight" -> if (dark) MidnightDark else MidnightLight
+        else -> if (dark) Dark else Light
+    }
+    // Keep the status and navigation bar icons readable when the app's mode differs from the phone's.
+    val activity = context as? androidx.activity.ComponentActivity
+    androidx.compose.runtime.SideEffect {
+        val bar = if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        activity?.enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
@@ -117,7 +188,7 @@ fun ItemImage(name: String, photoFile: String, size: Dp = 48.dp, category: Strin
 /** A rounded label showing how much is left, coloured by status. */
 @Composable
 fun StockPill(text: String, status: StockStatus, onClick: (() -> Unit)? = null) {
-    val dark = isSystemInDarkTheme()
+    val dark = appIsDark()
     val (bg, fg) = when (status) {
         StockStatus.OUT, StockStatus.LAST -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         StockStatus.LOW -> (if (dark) Color(0xFF5A3D00) else Color(0xFFFFE2B0)) to (if (dark) Color(0xFFFFDDB3) else Color(0xFF5A3500))
@@ -149,7 +220,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, onClic
 @Composable
 fun statusColor(status: StockStatus): Color = when (status) {
     StockStatus.OUT, StockStatus.LAST -> MaterialTheme.colorScheme.error
-    StockStatus.LOW -> if (isSystemInDarkTheme()) Color(0xFFF4BC6B) else Color(0xFF9A5B00)
+    StockStatus.LOW -> if (appIsDark()) Color(0xFFF4BC6B) else Color(0xFF9A5B00)
     StockStatus.OK -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

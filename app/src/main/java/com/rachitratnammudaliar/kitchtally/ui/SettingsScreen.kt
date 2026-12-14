@@ -92,6 +92,12 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SectionLabel("Look")
+            ChipRow(themeNames.filter { it != "dynamic" || android.os.Build.VERSION.SDK_INT >= 31 }, ThemeChoice.name, { themeLabel(it) }, { vm.setTheme(it) })
+            ChipRow(listOf("auto", "light", "dark"), ThemeChoice.mode, { when (it) { "light" -> "☀️ Light"; "dark" -> "🌙 Dark"; else -> "Auto" } }, { vm.setThemeMode(it) })
+            Hint("Wallpaper matches your phone's colours (Android 12 and later). Auto follows your phone's light or dark setting.")
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionLabel("Currency")
             ChipRow(Money.currencies, currency, { it }, vm::setCurrency)
             Hint("Prices are shown in this currency. Changing it doesn't convert amounts you've already entered.")
@@ -150,10 +156,8 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             val showMealCount by vm.showMealCount.collectAsStateWithLifecycle()
             val weekPlanningOn by vm.weekPlanningOn.collectAsStateWithLifecycle()
             val budgetsOn by vm.budgetsOn.collectAsStateWithLifecycle()
-            SwitchRow("Weekly planning", "The Week agenda and the Meal rhythm. Off hides them; your plans are kept", weekPlanningOn) { vm.setWeekPlanningOn(it) }
             SwitchRow("Budgets", "Weekly and monthly budgets on the home page and in the Week agenda. Off hides them; the amounts are kept", budgetsOn) { vm.setBudgetsOn(it) }
-            SwitchRow("Meals per cooking", "On a dish, set how many meals one cooking gives (cook once, eat 3 times). Shows in the Week agenda", showMealCount) { vm.setShowMealCount(it) }
-            SwitchRow("Cooking features", "Recipes, the meal planner and Cook a meal. Off hides them; your recipes are kept", cookingOn) { vm.setCookingOn(it) }
+            SwitchRow("Cooking and planning", "Recipes, Cook a meal, the Week agenda and meals per cooking. Off hides them all; your recipes and plans are kept", cookingOn) { vm.setCookingOn(it); vm.setWeekPlanningOn(it); vm.setShowMealCount(it) }
             val expiryOn by vm.expiryOn.collectAsStateWithLifecycle()
             val expiryDays by vm.expiryDays.collectAsStateWithLifecycle()
             val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
