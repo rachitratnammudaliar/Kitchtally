@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.0
+
+Android first; iPhone follows.
+
+- **Themes:** pick Herb (green), Berry, Citrus, Midnight (true black) or Wallpaper (matches your phone's colours, Android 12 and later) in Settings under Look. Light, Dark or Auto too
+- **Fewer switches:** each item has one "On the shopping list" choice (Automatic, Add now, Not sure, No need again) instead of three switches. Long-lasting and Winter stock sit under More options
+- **One Cooking and planning switch** in Settings replaces three. Off by default; your recipes and plans are kept
+- **Weekly:** tap "Spent buying" to see every purchase this week. "Your week in short" shows what was used most, cravings and what you threw away
+- **Easier edits:** the amount you fix is shown in the item's own unit (grams, pieces, % left)
+
 ## 1.24.0
 
 Android first; iPhone follows.

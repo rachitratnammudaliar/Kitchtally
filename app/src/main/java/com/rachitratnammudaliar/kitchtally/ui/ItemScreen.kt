@@ -158,25 +158,13 @@ fun ItemScreen(
                 FilledTonalButton(onClick = { adjusting = true }, modifier = Modifier.weight(1f)) { Text("Change amount…") }
                 FilledTonalButton(onClick = { onBuy(0) }, modifier = Modifier.weight(1f)) { Text("Price & shop…") }
             }
-            SwitchRow(
-                title = "Refill needed",
-                subtitle = if (item.refillNeeded) "On your shopping list" else "Put it on the shopping list now",
-                checked = item.refillNeeded,
-                onChange = { vm.setRefillNeeded(item, it) },
-            )
-            SwitchRow(
-                title = "No need to buy again",
-                subtitle = if (item.noRebuy) "Never on the shopping list. Listed under No need to buy again" else "Hide it from the shopping list for good",
-                checked = item.noRebuy,
-                onChange = { vm.setNoRebuy(item, it) },
-            )
-            SwitchRow(
-                title = "Not sure to buy again",
-                subtitle = if (item.unsure) "Kept off the shopping list, even when it runs out" else "Keep it off the shopping list until you decide",
-                checked = item.unsure,
-                onChange = { vm.setUnsure(item, it) },
-            )
-            SwitchRow(
+            val shopStatus = com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus.of(item.refillNeeded, item.unsure, item.noRebuy)
+            SectionLabel("On the shopping list")
+            ChipRow(com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus.entries.toList(), shopStatus, { it.label }, { vm.setShoppingStatus(item, it) })
+            Hint(shopStatus.hint)
+            var moreOptions by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { moreOptions = !moreOptions }) { Text(if (moreOptions) "Fewer options ▴" else "More options ▾") }
+            if (moreOptions) SwitchRow(
                 title = "Long-lasting",
                 subtitle = if (item.longLasting || Categories.isLongLasting(item.category)) "Kept out of the weekly bill and tracked on its own" else "Toothpaste, vitamins, detergent: off the weekly bill",
                 checked = item.longLasting || Categories.isLongLasting(item.category),
@@ -185,7 +173,7 @@ fun ItemScreen(
             var askStock by rememberSaveable { mutableStateOf(false) }
             var stockAmount by rememberSaveable { mutableStateOf("") }
             val stockOn = state?.isStock(item.id) == true
-            SwitchRow(
+            if (moreOptions) SwitchRow(
                 title = "Winter stock",
                 subtitle = if (stockOn) "Counted by days; its cost counts as you finish it" else "Rice, pasta, grains: buy in bulk and see how long it lasts",
                 checked = stockOn,

@@ -145,6 +145,16 @@ class Prefs(context: Context) {
         get() = prefs.getLong("month_anchor_day", 0L)
         set(value) = prefs.edit().putLong("month_anchor_day", value).apply()
 
+    /** The colours: dynamic, herb, berry, citrus or midnight. */
+    var themeName: String
+        get() = prefs.getString("theme_name", "herb") ?: "herb"
+        set(value) = prefs.edit().putString("theme_name", value).apply()
+
+    /** auto follows the phone; light or dark forces it. */
+    var themeMode: String
+        get() = prefs.getString("theme_mode", "auto") ?: "auto"
+        set(value) = prefs.edit().putString("theme_mode", value).apply()
+
     /** The exact moment (millis) "Start new week" was tapped. Uses logged earlier that day are left out of the new week. */
     var weekStartedAtMs: Long
         get() = prefs.getLong("week_started_at_ms", 0L)

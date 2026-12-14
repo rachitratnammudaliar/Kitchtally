@@ -630,6 +630,30 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.setRefill(item.id, needed) }
     }
 
+    fun setTheme(name: String) {
+        prefs.themeName = name
+        ThemeChoice.name = name
+    }
+
+    fun setThemeMode(mode: String) {
+        prefs.themeMode = mode
+        ThemeChoice.mode = mode
+    }
+
+    /** One choice for where an item stands on the shopping list, saved in a single step. */
+    fun setShoppingStatus(item: Item, status: com.rachitratnammudaliar.kitchtally.domain.ShoppingStatus) {
+        viewModelScope.launch {
+            val current = dao.item(item.id) ?: return@launch
+            dao.update(
+                current.copy(
+                    refillNeeded = status.refillNeeded, unsure = status.unsure, noRebuy = status.noRebuy,
+                    hiddenFromList = if (status.refillNeeded) false else current.hiddenFromList,
+                    skipUntil = if (status.refillNeeded) 0L else current.skipUntil,
+                ),
+            )
+        }
+    }
+
     fun setNoRebuy(item: Item, on: Boolean) {
         viewModelScope.launch { dao.setNoRebuy(item.id, on) }
     }
