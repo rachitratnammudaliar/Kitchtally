@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.1
+
+Android first; iPhone follows.
+
+- **Week agenda is back:** with Cooking and planning on, Pantry shows a Week agenda button next to Cook a meal. It had no way in since 1.24
+- Clearer wording for the Cooking and planning switch in Settings
+
 ## 1.25.0
 
 Android first; iPhone follows.
