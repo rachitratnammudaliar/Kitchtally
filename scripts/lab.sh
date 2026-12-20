@@ -424,11 +424,13 @@ check "Eggs" "Trip purchases in the week"
 
 echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
 open_app shopping
+adb shell input swipe 540 1700 540 700 400; sleep 1
 tap_last_checkbox
-check "Ticked" "Ticked total shows"
+adb shell input swipe 540 700 540 1900 400; sleep 1
+check_scroll "Ticked" "Ticked total shows"
 shot 37-ticked
 open_app "buy:6:0"
-check "On sale" "Purchase screen has On sale"
+check_scroll "On sale" "Purchase screen has On sale"
 open_app log
 check "Log something" "Widget Quick log opens the log box"
 
@@ -436,10 +438,10 @@ echo "== 26. Got for free: many things at once, nothing spent"
 open_app free
 check "Got for free" "Free mode opens"
 tap "+ Add item"
-check "Worth about" "Asks what it's worth, not a price"
 tap "Search your items"
 type_text "Instant"
 tap "Instant noodles" last
+check "Worth about" "Asks what it's worth, not a price"
 tap "How many"
 type_text "5"
 tap "Add" last
@@ -461,17 +463,16 @@ open_app inventory
 check "got for free" "Inventory mentions free things"
 check_scroll "Ketchup" "Ketchup is in Inventory"
 shot 41-inventory-free
-open_app week
-tap "Spent this week"
-check_scroll "🎁 free" "Free things show as free, not spent"
-shot 42-week-free
+open_app "item:16"
+check_scroll "free" "Noodles history marks it free"
+shot 42-noodles-free
 
 echo "== 27. Voice: got for free"
 open_app "log:got 6 eggs for free"
 check "Got for free: Eggs" "Voice understands free"
 tap "Log it"
-open_app "item:1"
-check "free" "Eggs history shows the free one"
+open_app "item:10"
+check_scroll "free" "Eggs history shows the free one"
 shot 43-eggs-free
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
