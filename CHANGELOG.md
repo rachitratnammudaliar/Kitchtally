@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.27.0
+
+Android first; iPhone follows.
+
+- **Bought something else:** on To buy, tap Bought… to log any purchase, on the list or not. Search your items, pick one of your usual buys, or type a new name to add it as an item on the spot. Enter how many, the price and the shop; stock, Inventory and Weekly update
+- **Shop trip:** log a whole receipt in one go. Pick the shop, add each thing with its price (the same item twice adds up), type the receipt total and see straight away if anything's missing. One Save, one Undo
+- **Barcode scanning:** scan a product's barcode. The first time, pick which item it is; after that, scanning opens it. Several barcodes can point to one item (a 3-pack and a 5-pack). Shop weighing labels are recognised and skipped. Works offline; the camera is only asked for when you first scan
+- **On sale:** mark a purchase as a deal. Its price isn't used as the usual price or in "cheaper at" tips
+- **Budget while shopping:** tick things on To buy and see their total and what's left of your weekly budget
+- **Widget:** 🎤 and ⚡ buttons to log without opening the app
+- Item pages show linked barcodes, with Unlink. Backups include barcodes and sale prices
+
 ## 1.26.0
 
 Android first; iPhone follows.

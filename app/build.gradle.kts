@@ -86,6 +86,8 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // Barcode scanning on the phone, offline (Apache 2.0). No internet permission.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

@@ -67,6 +67,23 @@ PY
 )
   [ -n "$xy" ] && adb shell input tap $xy && sleep 2
 }
+# Taps the last tick box on screen (an item on To buy, not a typed note).
+tap_last_checkbox() {
+  dump
+  local xy
+  xy=$(python3 - <<'PY'
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+last = None
+for m in re.finditer(r'<node [^>]*checkable="true"[^>]*>', xml):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', m.group(0))
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups()); last = ((x1 + x2) // 2, (y1 + y2) // 2)
+if last: print(*last)
+PY
+)
+  [ -n "$xy" ] && adb shell input tap $xy && sleep 2
+}
 type_text() { adb shell input text "$(echo "$1" | sed 's/ /%s/g')"; sleep 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 open_app() {
@@ -300,6 +317,109 @@ open_app week
 check "Spent this week" "Weekly works after all changes"
 check "Oats" "Oats shows in the week's used list"
 shot 26-week-end
+
+echo "== 21. Bought something that isn't on To buy (noodles, on sale)"
+adb shell pm clear $PKG >/dev/null
+open_app shopping
+check "Bought…" "To buy has Bought…"
+check "Trip" "To buy has Shop trip"
+tap "Bought…"
+check "Usual buys" "Usual buys show"
+shot 30-bought-dialog
+tap "Search your items"
+type_text "nood"
+tap "Instant noodles"
+tap "How many"
+type_text "5"
+tap "Price paid"
+type_text "2.95"
+tap "On sale"
+shot 31-bought-filled
+tap "Log purchase"
+open_app inventory
+check "Instant noodles" "Noodles now in Inventory"
+check "€2.95" "Noodles worth what was paid"
+open_app "item:16"
+shot 32-noodles-item
+
+echo "== 22. A brand-new item straight from Bought"
+open_app shopping
+tap "Bought…"
+tap "Search your items"
+type_text "Paneer"
+tap "as a new item"
+sleep 2
+check "Paneer" "Paneer created and picked"
+tap "Price paid"
+type_text "3.49"
+tap "Log purchase"
+open_app inventory
+check "€3.49" "Paneer worth 3.49"
+check "Paneer" "Paneer in Inventory"
+
+echo "== 23. Barcode: new code links once, then opens the item"
+open_app "scan:4006381333931"
+check "New barcode" "Unknown code asks which item"
+shot 33-new-barcode
+tap "Search your items"
+type_text "Spag"
+tap "Spaghetti"
+check "This barcode will open Spaghetti" "Says it will link"
+tap "Log purchase"
+open_app "scan:4006381333931"
+check "Bought something" "Known code opens Bought"
+check "Spaghetti" "...for Spaghetti straight away"
+check_not "New barcode" "Doesn't ask again"
+shot 34-known-barcode
+tap "Cancel"
+open_app "scan:2001234012348"
+check "weighing label" "Weighing label explained"
+open_app "scan:12345"
+check "isn't a product barcode" "Junk code explained"
+
+echo "== 24. Shop trip with receipt check"
+open_app trip
+check "Shop trip" "Trip screen opens"
+tap "Lidl"
+tap "+ Add item"
+tap "Search your items"
+type_text "Eggs"
+tap "Eggs" last
+tap "How many"
+type_text "10"
+tap "Price paid"
+type_text "2.89"
+tap "Add" last
+tap "+ Add item"
+tap "Search your items"
+type_text "Milk"
+tap "Milk" last
+tap "Price paid"
+type_text "0.99"
+tap "Add" last
+check "2 things" "Two lines in the trip"
+check "€3.88" "Trip total 3.88"
+tap "Receipt total"
+type_text "3.88"
+check "Matches the receipt" "Receipt matches"
+shot 35-trip-match
+adb shell input keyevent KEYCODE_DEL; adb shell input keyevent KEYCODE_DEL; type_text "99"
+check "less than the receipt" "Receipt difference warned"
+shot 36-trip-diff
+tap "Save"
+sleep 2
+open_app week
+check "Eggs" "Trip purchases in the week"
+
+echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
+open_app shopping
+tap_last_checkbox
+check "Ticked" "Ticked total shows"
+shot 37-ticked
+open_app "buy:6:0"
+check "On sale" "Purchase screen has On sale"
+open_app log
+check "Log something" "Widget Quick log opens the log box"
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"

@@ -73,6 +73,10 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - **Tick as you shop, then Done shopping** logs everything you bought in one tap
 - **Share** the list as text to WhatsApp or anywhere
 - Type anything at the top, like candles or foil. Typing a pantry item's name marks that item instead
+- **Bought…** logs any purchase, on the list or not: search, your usual buys, or a new item by name, with amount, price, shop and **On sale**
+- **🧾 Shop trip** logs a whole receipt at once and checks it against the receipt total
+- **📷 Barcodes:** link a product once, then scanning opens it (offline). Shop weighing labels are skipped
+- Ticking shows the ticked total and what's left of your weekly budget
 - **More** moves an item to ASAP, Priority or Anytime, and **Hide until I buy it** hides an item until you next buy it
 - Each item has one **On the shopping list** choice: Automatic, Add now, Not sure, or No need again (shown last under All items)
 - Swipe between **To buy**, **Bought this week** and **Skipped**
@@ -95,7 +99,7 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - **Long-lasting things** (face cream, perfume, dishwashing liquid) have their own section, outside the weekly lists
 - Go back to any earlier week
 
-**Home screen widget** (Android): how many things are on your To buy list and what's almost out. Tap it to open the list.
+**Home screen widget** (Android): how many things are on your To buy list and what's almost out, with 🎤 and ⚡ buttons to log without opening the app. Tap it to open the list.
 
 **Categories:** 🥬 Vegetables, 🍎 Fruit, 🌾 Staples, 🥫 Sauces & spreads, 🥛 Dairy & eggs, 🍗 Meat & protein, 🍞 Bread & bakery, 🌶️ Spices, 🍪 Snacks, 🥤 Drinks, 🧴 Personal care, 🧻 Household, 📦 Other, or your own. Type a name and Kitchtally picks the category, how it's counted, how long it lasts and whether to count meals: "Oil" becomes Staples, % left; "Potato" becomes Vegetables, pieces, counting meals.
 

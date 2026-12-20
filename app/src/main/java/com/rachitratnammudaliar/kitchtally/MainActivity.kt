@@ -34,8 +34,11 @@ class MainActivity : ComponentActivity() {
         openRequest.value = openTab(intent)
     }
 
-    /** The widget opens the shopping list; anything else opens the pantry. */
-    private fun openTab(intent: Intent?): String = if (intent?.getStringExtra(EXTRA_OPEN) == "shopping") "shopping" else "pantry"
+    /** The widget opens the shopping list, the mic or the quick log; anything else opens the pantry. */
+    private fun openTab(intent: Intent?): String = when (val open = intent?.getStringExtra(EXTRA_OPEN)) {
+        "shopping", "voice", "log" -> open
+        else -> "pantry"
+    }
 
     companion object {
         const val EXTRA_OPEN = "kitchtally.open"

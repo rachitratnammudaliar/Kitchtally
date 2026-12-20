@@ -264,6 +264,16 @@ fun ItemScreen(
                             listOf(lastPriced.shop, lastPriced.date.format(dateFormat)).filter { it.isNotBlank() }.joinToString(" · "),
                         )
                     }
+                    val codes = state?.codesFor(item.id).orEmpty()
+                    if (codes.isNotEmpty()) {
+                        HorizontalDivider()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                InfoRow("Barcodes", "${codes.size} linked", "Scanning ${if (codes.size == 1) "it" else "one"} opens this item")
+                            }
+                            TextButton(onClick = { vm.unlinkBarcodes(item.id) }) { Text("Unlink") }
+                        }
+                    }
                 }
             }
             if (state?.isStock(item.id) == true) {

@@ -8,6 +8,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -125,6 +126,21 @@ data class Event(
     // Added in database version 10 (app 1.11.0).
     /** For BOUGHT: the best-before date of this purchase (epoch day), 0 = none. */
     val expiryDay: Long = 0,
+    // Added in database version 12 (app 1.27.0).
+    /** For BOUGHT: bought on sale, so the price isn't taken as the usual one. */
+    val onSale: Boolean = false,
+)
+
+/** A product barcode linked to an item. One item can have several (a 3-pack and a 5-pack). */
+@Entity(
+    tableName = "barcodes",
+    foreignKeys = [ForeignKey(entity = Item::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("itemId")],
+)
+data class Barcode(
+    @PrimaryKey val code: String,
+    val itemId: Long,
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 fun Item.unitValue(): QtyUnit = QtyUnit.fromName(unit)
@@ -144,7 +160,7 @@ fun Event.typeValue(): EventType = EventType.fromName(type)
 
 fun Event.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
 
-fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt)
+fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale)
 
 @Dao
 interface PantryDao {
@@ -159,6 +175,18 @@ interface PantryDao {
 
     @Query("SELECT * FROM shopping_notes")
     suspend fun notes(): List<ShoppingNote>
+
+    @Query("SELECT * FROM barcodes")
+    fun observeBarcodes(): Flow<List<Barcode>>
+
+    @Query("SELECT * FROM barcodes")
+    suspend fun barcodes(): List<Barcode>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(barcode: Barcode)
+
+    @Query("DELETE FROM barcodes WHERE itemId = :itemId")
+    suspend fun deleteBarcodesFor(itemId: Long)
 
     @Query("SELECT * FROM quick_logs ORDER BY epochDay DESC, createdAt DESC")
     fun observeQuickLogs(): Flow<List<QuickLog>>
@@ -386,7 +414,16 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
-@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class], version = 11, exportSchema = false)
+/** Version 11 -> 12 (app 1.27.0): barcodes, and purchases on sale. */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE events ADD COLUMN onSale INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE TABLE IF NOT EXISTS barcodes (code TEXT NOT NULL, itemId INTEGER NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY(code), FOREIGN KEY(itemId) REFERENCES items(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_barcodes_itemId ON barcodes (itemId)")
+    }
+}
+
+@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class, Barcode::class], version = 12, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pantry(): PantryDao
 
@@ -399,7 +436,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .build().also { instance = it }
             }
     }
