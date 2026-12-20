@@ -218,8 +218,11 @@ fun LogDialog(
     }
     LaunchedEffect(heard) {
         if (heard.isNotBlank()) { said = heard; fill(heard) }
-        kotlinx.coroutines.delay(250)
-        if (heard.isNotBlank()) hideKeyboard.value()
+        // Some phones pop the keyboard up when the box opens; after voice it would cover Log it.
+        repeat(3) {
+            kotlinx.coroutines.delay(300)
+            if (heard.isNotBlank()) hideKeyboard.value()
+        }
     }
 
     val priceMinor = price.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }

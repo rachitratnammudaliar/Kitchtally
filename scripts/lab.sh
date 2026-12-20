@@ -84,8 +84,9 @@ tap "Quick log"
 check "Log something" "Quick log box opens"
 tap "Say or type"
 type_text "pizza outside 7.20"
-tap "Fill in"
-check "Eating out" "Pizza outside is understood as Eating out"
+tap "Fill in" last
+check "Understood: Quick log" "Pizza outside is understood as a quick log"
+check "Pizza outside" "Note is filled in"
 check "7.2" "Price 7.20 is filled in"
 shot 03-quick-typed
 check "Log it" "Keyboard is out of the way of Log it"
