@@ -105,10 +105,12 @@ tap "Save"
 check "Pizza outside with Ali" "Edited note is saved"
 tap "Pizza outside with Ali"
 tap "Delete"
-check_not "Pizza outside with Ali" "Deleted quick log is gone"
-tap "Undo" || true
-sleep 2
+tap "Undo"
 check "Pizza outside with Ali" "Undo brings it back"
+tap "Pizza outside with Ali" last
+tap "Delete"
+sleep 7
+check_not "Pizza outside with Ali" "Deleted quick log is gone"
 
 echo "== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving"
 open_app "log:ate 2 eggs"
@@ -180,7 +182,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 echo "== 12. Restart keeps everything"
 adb shell am force-stop $PKG
 open_app week
-check "Pizza outside with Ali" "Quick log survives a restart"
+check "Random sandwich" "Quick log survives a restart"
+check_not "Pizza outside with Ali" "Deleted one stays deleted"
 
 echo "== 13. Dark mode and big text"
 adb shell cmd uimode night yes; sleep 2
