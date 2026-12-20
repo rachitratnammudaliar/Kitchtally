@@ -432,6 +432,48 @@ check "On sale" "Purchase screen has On sale"
 open_app log
 check "Log something" "Widget Quick log opens the log box"
 
+echo "== 26. Got for free: many things at once, nothing spent"
+open_app free
+check "Got for free" "Free mode opens"
+tap "+ Add item"
+check "Worth about" "Asks what it's worth, not a price"
+tap "Search your items"
+type_text "Instant"
+tap "Instant noodles" last
+tap "How many"
+type_text "5"
+tap "Add" last
+tap "+ Add item"
+tap "Search your items"
+type_text "Ketchup"
+tap "as a new item"
+sleep 2
+tap "Worth about"
+type_text "2.50"
+tap "Add" last
+check "2 things" "Two free things"
+check "worth about €2.50" "Free trip shows what it's worth"
+check "Nothing spent" "Says nothing spent"
+shot 40-free-trip
+tap "Save"
+sleep 2
+open_app inventory
+check "got for free" "Inventory mentions free things"
+check_scroll "Ketchup" "Ketchup is in Inventory"
+shot 41-inventory-free
+open_app week
+tap "Spent this week"
+check_scroll "🎁 free" "Free things show as free, not spent"
+shot 42-week-free
+
+echo "== 27. Voice: got for free"
+open_app "log:got 6 eggs for free"
+check "Got for free: Eggs" "Voice understands free"
+tap "Log it"
+open_app "item:1"
+check "free" "Eggs history shows the free one"
+shot 43-eggs-free
+
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
   echo "FAIL  The app crashed"

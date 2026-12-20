@@ -152,6 +152,10 @@ data class Entry(
     val createdAt: Long = 0,
     /** For BOUGHT: bought on sale, so its price isn't used as the usual price. */
     val onSale: Boolean = false,
+    /** For BOUGHT: got for free (a gift, left by friends). No money spent; [priceMinor] stays null. */
+    val free: Boolean = false,
+    /** For a free BOUGHT: roughly what it's worth, for Inventory only. Never counted as spending. */
+    val valueMinor: Long? = null,
     /** A use logged before "Start new week" was tapped, on the same day: kept in stock, left out of the new week. */
     val uncounted: Boolean = false,
 ) {
@@ -470,7 +474,8 @@ object Pantry {
     }
 
     fun lastBought(entries: List<Entry>): Entry? =
-        entries.filter { it.type == EventType.BOUGHT }.maxByOrNull { it.date }
+        entries.filter { it.type == EventType.BOUGHT && !it.free }.maxByOrNull { it.date }
+            ?: entries.filter { it.type == EventType.BOUGHT }.maxByOrNull { it.date }
 
     /** The latest purchase that had a price, for pre-filling the next one. */
     fun lastPriced(entries: List<Entry>): Entry? {

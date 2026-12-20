@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.0
+
+Android first; iPhone follows.
+
+- **Got for free:** for gifts and things friends leave you. On To buy, tap "Got things for free? Add them here" to add many at once, or tick 🎁 Got for free when logging one. They go into your stock and Inventory but never count as spending, in Weekly or your budget
+- **What free things are worth:** optional. Type a rough value, or leave it empty: if you've bought that item before, Inventory values it at what you usually pay. It never becomes the usual price
+- Inventory shows how many things you got for free and roughly what they were worth. Item history and Weekly mark them 🎁 free
+- Say it: "got 5 noodles for free" or "friends left me 2 kg rice"
+- Edit a purchase to switch Got for free on or off later
+
 ## 1.27.0
 
 Android first; iPhone follows.

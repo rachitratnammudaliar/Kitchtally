@@ -823,30 +823,37 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Logs a purchase that was heard or typed. No amount = the usual amount; no price = the usual price for that amount. */
     fun buyHeard(state: PantryState, item: Item, amount: Double?, priceMinor: Long?, onDone: (message: String, undo: () -> Unit) -> Unit) =
-        buy(state, item, amount, priceMinor, null, false, onDone)
+        buy(state, item, amount, priceMinor, null, false, onDone = onDone)
 
     /**
      * Logs one purchase of any item, on the list or not. No amount = the usual amount; no price = the usual price;
      * no shop = where it was last bought.
      */
-    fun buy(state: PantryState, item: Item, amount: Double?, priceMinor: Long?, shop: String?, onSale: Boolean, onDone: (message: String, undo: () -> Unit) -> Unit) {
+    fun buy(
+        state: PantryState, item: Item, amount: Double?, priceMinor: Long?, shop: String?, onSale: Boolean,
+        free: Boolean = false, valueMinor: Long? = null, onDone: (message: String, undo: () -> Unit) -> Unit,
+    ) {
         val entries = state.entries(item.id)
         val q = amount?.takeIf { it > 0 } ?: Pantry.buyAmount(item.unitValue(), entries, item.packSize)
-        val price = priceMinor ?: Pantry.priceFor(entries, q)
-        val where = shop?.trim()?.takeIf { it.isNotEmpty() } ?: Pantry.lastPriced(entries)?.shop?.takeIf { it.isNotBlank() } ?: Pantry.lastBought(entries)?.shop ?: ""
+        // Free things cost nothing: no price, no shop, just what they're worth if you said.
+        val price = if (free) null else priceMinor ?: Pantry.priceFor(entries, q)
+        val where = if (free) "" else shop?.trim()?.takeIf { it.isNotEmpty() } ?: Pantry.lastPriced(entries)?.shop?.takeIf { it.isNotBlank() } ?: Pantry.lastBought(entries)?.shop ?: ""
         viewModelScope.launch {
             tapLock.withLock {
                 val id = dao.insert(
-                    Event(itemId = item.id, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = q, priceMinor = price, shop = where.take(30), countsFromDay = buyCountsFrom(), onSale = onSale),
+                    Event(
+                        itemId = item.id, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = q, priceMinor = price, shop = where.take(30),
+                        countsFromDay = buyCountsFrom(), onSale = onSale && !free, free = free, valueMinor = if (free) valueMinor else null,
+                    ),
                 )
                 dao.clearRefill(item.id)
-                onDone("Bought ${item.unitValue().label(q)} of ${item.name}") { undoBuy(QuickBuy(id, q, item.id, item.refillNeeded, item.hiddenFromList)) }
+                onDone("${if (free) "🎁 Got" else "Bought"} ${item.unitValue().label(q)} of ${item.name}${if (free) " for free" else ""}") { undoBuy(QuickBuy(id, q, item.id, item.refillNeeded, item.hiddenFromList)) }
             }
         }
     }
 
     /** Logs a whole shop trip in one go, all at [shop]. One Undo takes it all back. */
-    fun logTrip(state: PantryState, shop: String, lines: List<com.rachitratnammudaliar.kitchtally.domain.TripLine>, onDone: (message: String, undo: () -> Unit) -> Unit) {
+    fun logTrip(state: PantryState, shop: String, lines: List<com.rachitratnammudaliar.kitchtally.domain.TripLine>, free: Boolean = false, onDone: (message: String, undo: () -> Unit) -> Unit) {
         val real = lines.filter { it.amount > 0 && state.item(it.itemId) != null }
         if (real.isEmpty()) return
         viewModelScope.launch {
@@ -855,12 +862,16 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
             db.withTransaction {
                 real.forEach { line ->
                     ids += dao.insert(
-                        Event(itemId = line.itemId, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = line.amount, priceMinor = line.priceMinor, shop = shop.trim().take(30), countsFromDay = buyCountsFrom(), onSale = line.onSale),
+                        Event(
+                            itemId = line.itemId, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = line.amount,
+                            priceMinor = if (free) null else line.priceMinor, shop = if (free) "" else shop.trim().take(30), countsFromDay = buyCountsFrom(),
+                            onSale = line.onSale && !free, free = free, valueMinor = if (free) line.priceMinor else null,
+                        ),
                     )
                     dao.clearRefill(line.itemId)
                 }
             }
-            onDone("Logged ${real.size} thing${if (real.size == 1) "" else "s"} from ${shop.ifBlank { "the shop" }}") {
+            onDone(if (free) "🎁 Logged ${real.size} free thing${if (real.size == 1) "" else "s"}" else "Logged ${real.size} thing${if (real.size == 1) "" else "s"} from ${shop.ifBlank { "the shop" }}") {
                 viewModelScope.launch {
                     db.withTransaction {
                         ids.forEach { dao.deleteEvent(it) }

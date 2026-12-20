@@ -77,6 +77,7 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - **🧾 Shop trip** logs a whole receipt at once and checks it against the receipt total
 - **📷 Barcodes:** link a product once, then scanning opens it (offline). Shop weighing labels are skipped
 - Ticking shows the ticked total and what's left of your weekly budget
+- **🎁 Got for free** adds gifts and things friends leave you, many at once: they go into stock and Inventory (worth is optional) but never count as spending
 - **More** moves an item to ASAP, Priority or Anytime, and **Hide until I buy it** hides an item until you next buy it
 - Each item has one **On the shopping list** choice: Automatic, Add now, Not sure, or No need again (shown last under All items)
 - Swipe between **To buy**, **Bought this week** and **Skipped**

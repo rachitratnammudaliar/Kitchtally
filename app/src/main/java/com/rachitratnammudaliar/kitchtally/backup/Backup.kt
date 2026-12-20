@@ -78,6 +78,8 @@ object Backup {
                     .put("countsFromDay", e.countsFromDay ?: JSONObject.NULL)
                     .put("craving", e.craving)
                     .put("onSale", e.onSale)
+                    .put("free", e.free)
+                    .put("valueMinor", e.valueMinor ?: JSONObject.NULL)
                     .put("expiryDay", e.expiryDay),
             )
         }
@@ -169,12 +171,14 @@ object Backup {
                 type = type.name,
                 epochDay = o.getLong("epochDay"),
                 quantity = quantity,
-                priceMinor = if (type == EventType.BOUGHT) price else null,
+                priceMinor = if (type == EventType.BOUGHT && !o.optBoolean("free", false)) price else null,
                 shop = o.optString("shop").trim().take(40),
                 note = o.optString("note").take(200),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 craving = type == EventType.BOUGHT && o.optBoolean("craving", false),
                 onSale = type == EventType.BOUGHT && o.optBoolean("onSale", false),
+                free = type == EventType.BOUGHT && o.optBoolean("free", false),
+                valueMinor = if (type == EventType.BOUGHT && o.optBoolean("free", false) && o.has("valueMinor") && !o.isNull("valueMinor")) o.optLong("valueMinor").takeIf { it >= 0 } else null,
                 expiryDay = if (type == EventType.BOUGHT) o.optLong("expiryDay", 0L).coerceAtLeast(0L) else 0L,
                 countsFromDay = if (type == EventType.BOUGHT && o.has("countsFromDay") && !o.isNull("countsFromDay")) o.optLong("countsFromDay") else null,
             )
