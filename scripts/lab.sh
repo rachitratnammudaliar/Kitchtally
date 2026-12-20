@@ -365,8 +365,8 @@ tap "Price paid"
 type_text "3.49"
 tap "Log purchase"
 open_app inventory
-check "€3.49" "Paneer worth 3.49"
-check "Paneer" "Paneer in Inventory"
+check_scroll "€3.49" "Paneer worth 3.49"
+check_scroll "Paneer" "Paneer in Inventory"
 
 echo "== 23. Barcode: new code links once, then opens the item"
 open_app "scan:4006381333931"
