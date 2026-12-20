@@ -86,11 +86,11 @@ fun rememberBarcodeScan(state: PantryState?, snackbar: SnackbarHostState, onScan
             }
             Barcodes.Read.Weighed -> scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar("That's the shop's weighing label. It changes every time, so pick the item instead.")
+                snackbar.showSnackbar("That's the shop's weighing label. It changes every time, so pick the item instead.", duration = androidx.compose.material3.SnackbarDuration.Long)
             }
             Barcodes.Read.NotProduct -> scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar("That isn't a product barcode. Try the one with numbers under it.")
+                snackbar.showSnackbar("That isn't a product barcode. Try the one with numbers under it.", duration = androidx.compose.material3.SnackbarDuration.Long)
             }
         }
     }
@@ -178,17 +178,18 @@ fun BuyDialog(
                         } else {
                             val matches = state.items.filter { it.name.contains(term, ignoreCase = true) }
                                 .sortedWith(compareBy({ !it.name.startsWith(term, ignoreCase = true) }, { it.name.lowercase() })).take(6)
+                            // Right under the search box, so the keyboard never hides it.
+                            if (matches.none { it.name.equals(term, ignoreCase = true) }) {
+                                OutlinedButton(onClick = {
+                                    creating = term
+                                    vm.createItem(term) { id -> itemId = id; creating = "" }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("+ Add \"$term\" as a new item", maxLines = 2) }
+                            }
                             matches.forEach { m ->
                                 Row(Modifier.fillMaxWidth().clickable { itemId = m.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("${Categories.emojiFor(m.category)}  ${m.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                            }
-                            if (matches.none { it.name.equals(term, ignoreCase = true) }) {
-                                TextButton(onClick = {
-                                    creating = term
-                                    vm.createItem(term) { id -> itemId = id; creating = "" }
-                                }) { Text("+ Add \"$term\" as a new item") }
                             }
                         }
                     }

@@ -22,6 +22,15 @@ check() {
   CHECKS=$((CHECKS + 1))
   if has "$1"; then echo "PASS  $2"; else echo "FAIL  $2 (looked for: $1)"; FAILS=$((FAILS + 1)); fi
 }
+# Like check, but scrolls down (up to 5 times) to find it.
+check_scroll() {
+  CHECKS=$((CHECKS + 1))
+  for _ in 1 2 3 4 5 6; do
+    if has "$1"; then echo "PASS  $2"; return; fi
+    adb shell input swipe 540 1700 540 900 400; sleep 1
+  done
+  echo "FAIL  $2 (looked for: $1)"; FAILS=$((FAILS + 1))
+}
 check_not() {
   CHECKS=$((CHECKS + 1))
   if has "$1"; then echo "FAIL  $2 (still shows: $1)"; FAILS=$((FAILS + 1)); else echo "PASS  $2"; fi
@@ -281,12 +290,13 @@ echo "== 17. Buying without saying a price uses the last price"
 open_app "log:bought 3 tomatoes"
 tap "Log it"
 open_app "inventory"
-check "Tomatoes" "Tomatoes listed"
+check_scroll "Tomatoes" "Tomatoes listed"
 shot 21-inventory-tomatoes
 
 echo "== 18. Shopping list: tick and Done shopping adds to Inventory"
 open_app shopping
-check "Body wash" "Body wash is on To buy (marked refill)"
+check_scroll "Body wash" "Body wash is on To buy (marked refill)"
+open_app shopping
 shot 22-shopping
 tap_checkbox
 check "Done shopping" "Done shopping appears after ticking"
@@ -315,7 +325,7 @@ shot 25-settings
 adb shell input keyevent KEYCODE_BACK; sleep 2
 open_app week
 check "Spent this week" "Weekly works after all changes"
-check "Oats" "Oats shows in the week's used list"
+check_scroll "Oats" "Oats shows in the week's used list"
 shot 26-week-end
 
 echo "== 21. Bought something that isn't on To buy (noodles, on sale)"
@@ -347,6 +357,7 @@ open_app shopping
 tap "Bought…"
 tap "Search your items"
 type_text "Paneer"
+shot 38-new-item-typed
 tap "as a new item"
 sleep 2
 check "Paneer" "Paneer created and picked"

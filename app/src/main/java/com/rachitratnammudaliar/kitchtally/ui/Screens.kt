@@ -404,7 +404,7 @@ private fun MainTabs(
             a.startsWith("scan:") -> when (val read = com.rachitratnammudaliar.kitchtally.domain.Barcodes.read(a.removePrefix("scan:"))) {
                 is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Product ->
                     openBuy(state.itemForCode(read.code)?.let { Scanned.Known(it.id) } ?: Scanned.New(read.code))
-                else -> snackbar.showSnackbar(if (read is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Weighed) "That's the shop's weighing label. It changes every time, so pick the item instead." else "That isn't a product barcode. Try the one with numbers under it.")
+                else -> snackbar.showSnackbar(if (read is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Weighed) "That's the shop's weighing label. It changes every time, so pick the item instead." else "That isn't a product barcode. Try the one with numbers under it.", duration = SnackbarDuration.Long)
             }
         }
         onActionDone()
