@@ -77,6 +77,18 @@ data class Item(
     val expiryDay: Long = 0,
 )
 
+/** Food that isn't a pantry item: a meal outside, a snack. Counts in the week, never becomes an item. */
+@Entity(tableName = "quick_logs", indices = [Index("epochDay")])
+data class QuickLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    /** What it cost, in cents. Null if not entered (someone else paid, say). */
+    val amountMinor: Long? = null,
+    val tag: String = "OTHER",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 /** Something to buy that isn't a pantry item, typed on the shopping list. */
 @Entity(tableName = "shopping_notes")
 data class ShoppingNote(
@@ -125,6 +137,9 @@ fun Item.counting(): Counting {
 
 fun Item.lifeValue(): Life = Life.fromName(life)
 
+fun QuickLog.toExtra(): com.rachitratnammudaliar.kitchtally.domain.Extra =
+    com.rachitratnammudaliar.kitchtally.domain.Extra(LocalDate.ofEpochDay(epochDay), amountMinor, com.rachitratnammudaliar.kitchtally.domain.QuickTag.fromName(tag), note)
+
 fun Event.typeValue(): EventType = EventType.fromName(type)
 
 fun Event.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
@@ -144,6 +159,21 @@ interface PantryDao {
 
     @Query("SELECT * FROM shopping_notes")
     suspend fun notes(): List<ShoppingNote>
+
+    @Query("SELECT * FROM quick_logs ORDER BY epochDay DESC, createdAt DESC")
+    fun observeQuickLogs(): Flow<List<QuickLog>>
+
+    @Query("SELECT * FROM quick_logs")
+    suspend fun quickLogs(): List<QuickLog>
+
+    @Insert
+    suspend fun insert(log: QuickLog): Long
+
+    @Update
+    suspend fun update(log: QuickLog)
+
+    @Query("DELETE FROM quick_logs WHERE id = :id")
+    suspend fun deleteQuickLog(id: Long)
 
     @Insert
     suspend fun insert(note: ShoppingNote): Long
@@ -348,7 +378,15 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class], version = 10, exportSchema = false)
+/** Version 10 -> 11 (app 1.26.0): quick logs for food that isn't a pantry item. */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS quick_logs (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, epochDay INTEGER NOT NULL, amountMinor INTEGER, tag TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_quick_logs_epochDay ON quick_logs (epochDay)")
+    }
+}
+
+@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class], version = 11, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pantry(): PantryDao
 
@@ -361,7 +399,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .build().also { instance = it }
             }
     }

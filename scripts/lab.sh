@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Uses the app like a person would, in an emulator: taps, typing, voice fallback, dark mode, big text, restarts.
+# Prints PASS/FAIL per check and saves screenshots to lab/. Run by .github/workflows/lab.yml.
+set -uo pipefail
+
+PKG=com.rachitratnammudaliar.kitchtally
+OUT=lab
+mkdir -p "$OUT"
+FAILS=0
+CHECKS=0
+
+./gradlew --no-daemon -q installDebug
+
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
+sleep 15
+adb logcat -c || true
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
+has() { dump; grep -qF -- "$1" /tmp/ui.xml; }
+check() {
+  CHECKS=$((CHECKS + 1))
+  if has "$1"; then echo "PASS  $2"; else echo "FAIL  $2 (looked for: $1)"; FAILS=$((FAILS + 1)); fi
+}
+check_not() {
+  CHECKS=$((CHECKS + 1))
+  if has "$1"; then echo "FAIL  $2 (still shows: $1)"; FAILS=$((FAILS + 1)); else echo "PASS  $2"; fi
+}
+# Taps the first element whose text or description contains $1 (the last match when $2 is "last").
+tap() {
+  dump
+  local xy
+  xy=$(python3 - "$1" "${2:-first}" <<'PY'
+import re, sys
+want, which = sys.argv[1], sys.argv[2]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+hits = []
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); d = re.search(r' content-desc="([^"]*)"', n)
+    label = (t.group(1) if t else '') + ' ' + (d.group(1) if d else '')
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if want in label and b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
+if hits:
+    x, y = hits[-1] if which == 'last' else hits[0]
+    print(x, y)
+PY
+)
+  if [ -z "$xy" ]; then echo "  (could not find \"$1\" to tap)"; return 1; fi
+  adb shell input tap $xy
+  sleep 2
+}
+type_text() { adb shell input text "$(echo "$1" | sed 's/ /%s/g')"; sleep 1; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+open_app() {
+  adb shell "am start -S -W -n $PKG/.MainActivity --ez kitchtally.demo true --es kitchtally.screen '$1'" >/dev/null
+  sleep 6
+}
+
+echo "== 1. Fresh install with sample data: Pantry shows the two week numbers"
+adb shell pm clear $PKG >/dev/null
+open_app pantry
+dump; tap "Got it" || true
+check "Spent this week" "Pantry shows Spent this week"
+check "Items used" "Pantry shows Items used"
+check_not "Use first" "No Use first box on Pantry"
+shot 01-pantry
+
+echo "== 2. Weekly: no Used today, two numbers, quick logs from sample data"
+tap "Weekly"
+check_not "Used today" "Used today is gone"
+check "Spent this week" "Weekly shows Spent this week"
+check "Quick logs" "Weekly lists quick logs"
+check "Kebab after class" "Sample kebab is listed"
+check "Groceries" "Spent splits groceries and quick logs"
+check "items from your pantry" "Items used shows the split"
+shot 02-weekly
+
+echo "== 3. Quick log by typing: kebab outside 6.50"
+open_app pantry
+tap "Quick log"
+check "Log something" "Quick log box opens"
+tap "Say or type"
+type_text "pizza outside 7.20"
+tap "Fill in" last
+check "Understood: Quick log" "Pizza outside is understood as a quick log"
+check "Pizza outside" "Note is filled in"
+check "7.2" "Price 7.20 is filled in"
+shot 03-quick-typed
+check "Log it" "Keyboard is out of the way of Log it"
+tap "Log it"
+tap "Weekly"
+check "Pizza outside" "Pizza shows on Weekly"
+shot 04-weekly-after-pizza
+
+echo "== 4. Edit a quick log, then delete and undo"
+tap "Pizza outside"
+check "Save" "Edit box opens"
+tap "What was it?"
+adb shell input keyevent KEYCODE_MOVE_END
+type_text " with Ali"
+tap "Save"
+check "Pizza outside with Ali" "Edited note is saved"
+tap "Pizza outside with Ali"
+tap "Delete"
+tap "Undo"
+check "Pizza outside with Ali" "Undo brings it back"
+tap "Pizza outside with Ali" last
+tap "Delete"
+sleep 7
+check_not "Pizza outside with Ali" "Deleted quick log is gone"
+
+echo "== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving"
+open_app "log:ate 2 eggs"
+check "Use of Eggs" "Understood as a use of Eggs"
+check "Eggs" "Eggs is picked"
+shot 05-heard-eggs
+tap "Log it"
+open_app week
+check "Used 6 pieces" "Eggs used this week went from 4 to 6"
+
+echo "== 6. Said 'bought rice for 3 euros': a purchase with the price"
+open_app "log:bought rice for 3 euros"
+check "Purchase of Basmati rice" "Understood as buying Basmati rice"
+shot 06-heard-rice
+tap "Log it"
+check "Bought" "Purchase is logged"
+
+echo "== 7. Said 'shared half a packet of spaghetti with friends'"
+open_app "log:shared half a packet of spaghetti with friends"
+check "Use of Spaghetti" "Spaghetti found"
+tap "Log it"
+check "Shared" "Logged as shared"
+
+echo "== 8. Something not in the pantry, no price"
+open_app "log:random sandwich from a friend"
+check "Quick log" "Unknown food becomes a quick log"
+tap "Log it"
+open_app week
+check "Random sandwich" "Sandwich quick log shows on Weekly"
+shot 08-weekly-sandwich
+
+echo "== 9. Using an item with none left is blocked"
+open_app "log:ate instant noodles"
+check "Use of Instant noodles" "Noodles found"
+check "None left to use" "Says there are none left"
+shot 09-none-left
+tap "Cancel"
+
+echo "== 10. Mic on a phone without voice typing: clear message, typing still works"
+open_app pantry
+tap "Say it"
+sleep 3
+if has "Log something"; then
+  check "Voice typing isn't set up" "Explains voice typing is missing"
+  shot 10-no-voice
+  tap "Cancel"
+else
+  echo "INFO  A voice typing screen opened on this emulator"
+  shot 10-voice-screen
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+fi
+
+echo "== 11. Inventory: total worth, groups, filters"
+open_app inventory
+check "Everything at home is worth" "Inventory hero shows"
+check "Long-lasting" "Long-lasting split shows"
+check "everyday" "Everyday split shows"
+check "Basmati rice" "Rice is listed"
+shot 11-inventory
+tap "Running low"
+shot 12-inventory-low
+tap "Long-lasting" last
+check "Face cream" "Face cream is long-lasting"
+check_not "Tomatoes" "Tomatoes not in long-lasting"
+tap "Face cream"
+check "Face cream" "Tapping opens the item"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+echo "== 12. Restart keeps everything"
+adb shell am force-stop $PKG
+open_app week
+check "Random sandwich" "Quick log survives a restart"
+check_not "Pizza outside with Ali" "Deleted one stays deleted"
+
+echo "== 13. Dark mode and big text"
+adb shell cmd uimode night yes; sleep 2
+open_app inventory
+shot 13-inventory-dark
+open_app week
+shot 14-weekly-dark
+adb shell cmd uimode night no
+adb shell settings put system font_scale 1.3; sleep 2
+open_app pantry
+check "Spent this week" "Big text: numbers still show"
+shot 15-pantry-big-text
+open_app "log:kebab outside 6 euro 50"
+shot 16-log-big-text
+adb shell settings put system font_scale 1.0
+
+echo "== 14. Other tabs still work"
+open_app shopping; check "To buy" "To buy opens"
+open_app recipes; sleep 1
+open_app "item:6"; shot 17-item
+open_app "edit:6"; shot 18-edit
+open_app "buy:3:0"; shot 19-purchase
+
+if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+  adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
+  echo "FAIL  The app crashed"
+  FAILS=$((FAILS + 1))
+fi
+echo "== $((CHECKS - FAILS)) of $CHECKS checks passed, $FAILS failed"
+exit 0

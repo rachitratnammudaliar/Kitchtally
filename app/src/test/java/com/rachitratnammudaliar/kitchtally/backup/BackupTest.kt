@@ -2,6 +2,7 @@ package com.rachitratnammudaliar.kitchtally.backup
 
 import com.rachitratnammudaliar.kitchtally.data.Event
 import com.rachitratnammudaliar.kitchtally.data.Item
+import com.rachitratnammudaliar.kitchtally.data.QuickLog
 import com.rachitratnammudaliar.kitchtally.data.ShoppingNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,6 +26,18 @@ class BackupTest {
         assertEquals(listOf(rice.copy(photoFile = "", category = "Staples"), bread), back.items)
         assertEquals(events.map { it.copy(id = 0, receiptFile = "") }, back.events)
         assertEquals(listOf(ShoppingNote(text = "Candles", createdAt = 9)), back.notes)
+    }
+
+    @Test
+    fun quickLogsRoundTrip() {
+        val logs = listOf(
+            QuickLog(id = 3, epochDay = 20440, amountMinor = 650, tag = "EATING_OUT", note = "Kebab", createdAt = 11),
+            QuickLog(id = 4, epochDay = 20441, amountMinor = null, tag = "NOPE", note = "", createdAt = 12),
+        )
+        val back = Backup.decode(Backup.encode(emptyList(), emptyList(), quickLogs = logs))
+        assertEquals(listOf(logs[0].copy(id = 0), logs[1].copy(id = 0, tag = "OTHER")), back.quickLogs)
+        // Older backups have no quick logs.
+        assertEquals(emptyList<QuickLog>(), Backup.decode("{\"format\":\"kitchtally-backup\"}").quickLogs)
     }
 
     @Test

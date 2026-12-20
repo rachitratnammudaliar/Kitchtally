@@ -78,9 +78,18 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - Swipe between **To buy**, **Bought this week** and **Skipped**
 - An estimate of the total at last prices
 
+**Inventory** (its own tab)
+- Everything you have at home and what it's worth, at the average price you paid
+- Long-lasting things and everyday food shown apart, grouped by type, with a Running low filter
+
+**Quick log and Say it**
+- **⚡ Quick log** for food that isn't in your pantry, like a meal outside or a snack: Eating out, Snack, Treat or Other, with what it was and what it cost (both optional). It counts in your week but never becomes an item
+- **🎤 Say it:** "ate 2 eggs", "bought rice for 3 euros", "kebab outside 6.50". The boxes fill in and you check them before anything is saved. It uses the phone's own voice typing, so it's free with no AI account, and you can type the sentence instead. Kitchtally itself never goes online
+
 **Weekly** (seven days from the day you choose, Monday by default)
-- **Money first:** what you spent buying this week (tap it to see every purchase) and what the things you used are worth, compared with the week before, by category, and an optional budget
-- **Used today** with Edit, to fix a wrong amount or delete a use on the spot
+- **Two numbers on top**, also on Pantry: Spent this week (groceries plus quick logs; tap to see every purchase) and Items used
+- Your quick logs, with Edit and Delete
+- What the things you used are worth, by category, and an optional budget
 - **Your week in short:** what you used most, cravings and what you threw away
 - **Start new week or month** from the ⋮ menu. From the exact moment you tap it, what you used earlier that day stops counting in the new week
 - **Long-lasting things** (face cream, perfume, dishwashing liquid) have their own section, outside the weekly lists

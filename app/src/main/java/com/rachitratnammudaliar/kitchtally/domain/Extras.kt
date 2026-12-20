@@ -1,0 +1,63 @@
+package com.rachitratnammudaliar.kitchtally.domain
+
+import java.time.LocalDate
+
+/** What a quick log was: food that isn't a pantry item. */
+enum class QuickTag(val emoji: String, val label: String) {
+    EATING_OUT("🍽️", "Eating out"),
+    SNACK("🍫", "Snack"),
+    TREAT("🍰", "Treat"),
+    OTHER("🧾", "Other");
+
+    companion object {
+        fun fromName(name: String): QuickTag = entries.firstOrNull { it.name == name } ?: OTHER
+    }
+}
+
+/** One quick log, as the week numbers see it. */
+data class Extra(val day: LocalDate, val amountMinor: Long?, val tag: QuickTag, val note: String = "")
+
+object Extras {
+    /** Quick logs from [from] to [to], both included. */
+    fun between(extras: List<Extra>, from: LocalDate, to: LocalDate): List<Extra> =
+        extras.filter { !it.day.isBefore(from) && !it.day.isAfter(to) }
+
+    fun totalMinor(extras: List<Extra>): Long = extras.sumOf { it.amountMinor ?: 0L }
+
+    /** "Kebab after class", or the tag's name when no note was typed. */
+    fun title(extra: Extra): String = extra.note.ifBlank { extra.tag.label }
+}
+
+/** What you have at home and what it's worth. */
+object Inventory {
+    /**
+     * What [stock] of an item is worth at the average price you paid per unit, or null if no purchase had a price.
+     * 2 packets left of 3 bought for €3 = €2.
+     */
+    fun worthMinor(entries: List<Entry>, stock: Double): Long? {
+        if (stock <= 0) return 0L
+        val paid = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 && it.priceMinor != null }
+        val qty = paid.sumOf { it.quantity }
+        if (qty <= 0) return null
+        val total = paid.sumOf { it.priceMinor ?: 0L }
+        return Math.round(stock * total / qty)
+    }
+
+    data class Line(val itemId: Long, val category: String, val worthMinor: Long?, val long: Boolean, val low: Boolean)
+
+    data class Summary(val totalMinor: Long, val longMinor: Long, val everydayMinor: Long, val count: Int, val unpriced: Int)
+
+    fun summary(lines: List<Line>): Summary = Summary(
+        totalMinor = lines.sumOf { it.worthMinor ?: 0L },
+        longMinor = lines.filter { it.long }.sumOf { it.worthMinor ?: 0L },
+        everydayMinor = lines.filter { !it.long }.sumOf { it.worthMinor ?: 0L },
+        count = lines.size,
+        unpriced = lines.count { it.worthMinor == null },
+    )
+
+    /** Categories with the most money in them first. */
+    fun byCategory(lines: List<Line>): List<Pair<String, List<Line>>> =
+        lines.groupBy { it.category }.entries
+            .sortedByDescending { (_, l) -> l.sumOf { it.worthMinor ?: 0L } }
+            .map { (c, l) -> c to l.sortedByDescending { it.worthMinor ?: -1L } }
+}
