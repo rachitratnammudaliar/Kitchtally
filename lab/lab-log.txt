@@ -1,0 +1,61 @@
+Installed on 1 device.
+== 1. Fresh install with sample data: Pantry shows the two week numbers
+  (could not find "Got it" to tap)
+PASS  Pantry shows Spent this week
+PASS  Pantry shows Items used
+PASS  No Use first box on Pantry
+== 2. Weekly: no Used today, two numbers, quick logs from sample data
+PASS  Used today is gone
+PASS  Weekly shows Spent this week
+PASS  Weekly lists quick logs
+PASS  Sample kebab is listed
+PASS  Spent splits groceries and quick logs
+PASS  Items used shows the split
+== 3. Quick log by typing: kebab outside 6.50
+PASS  Quick log box opens
+PASS  Pizza outside is understood as a quick log
+PASS  Note is filled in
+PASS  Price 7.20 is filled in
+PASS  Keyboard is out of the way of Log it
+PASS  Pizza shows on Weekly
+== 4. Edit a quick log, then delete and undo
+PASS  Edit box opens
+PASS  Edited note is saved
+PASS  Undo brings it back
+PASS  Deleted quick log is gone
+== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving
+PASS  Understood as a use of Eggs
+PASS  Eggs is picked
+PASS  Eggs used this week went from 4 to 6
+== 6. Said 'bought rice for 3 euros': a purchase with the price
+PASS  Understood as buying Basmati rice
+PASS  Purchase is logged
+== 7. Said 'shared half a packet of spaghetti with friends'
+PASS  Spaghetti found
+PASS  Logged as shared
+== 8. Something not in the pantry, no price
+PASS  Unknown food becomes a quick log
+PASS  Sandwich quick log shows on Weekly
+== 9. Using an item with none left is blocked
+PASS  Noodles found
+PASS  Says there are none left
+== 10. Mic on a phone without voice typing: clear message, typing still works
+INFO  A voice typing screen opened on this emulator
+== 11. Inventory: total worth, groups, filters
+PASS  Inventory hero shows
+PASS  Long-lasting split shows
+PASS  Everyday split shows
+PASS  Rice is listed
+PASS  Face cream is long-lasting
+PASS  Tomatoes not in long-lasting
+PASS  Tapping opens the item
+== 12. Restart keeps everything
+PASS  Quick log survives a restart
+PASS  Deleted one stays deleted
+== 13. Dark mode and big text
+Night mode: yes
+Night mode: no
+PASS  Big text: numbers still show
+== 14. Other tabs still work
+PASS  To buy opens
+== 41 of 41 checks passed, 0 failed
