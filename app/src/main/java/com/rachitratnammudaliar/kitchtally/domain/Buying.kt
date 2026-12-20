@@ -43,7 +43,7 @@ object UsualBuys {
     fun ids(entriesByItem: Map<Long, List<Entry>>, today: LocalDate, limit: Int = 8, days: Long = 120): List<Long> {
         val from = today.minusDays(days)
         return entriesByItem.mapNotNull { (id, entries) ->
-            val bought = entries.filter { it.type == EventType.BOUGHT && !it.date.isBefore(from) && !it.date.isAfter(today) }
+            val bought = entries.filter { it.type == EventType.BOUGHT && !it.free && !it.date.isBefore(from) && !it.date.isAfter(today) }
             if (bought.isEmpty()) null else Triple(id, bought.size, bought.maxOf { it.date })
         }
             .sortedWith(compareByDescending<Triple<Long, Int, LocalDate>> { it.second }.thenByDescending { it.third })
@@ -53,6 +53,7 @@ object UsualBuys {
 }
 
 /** One line of a shop trip: what, how much, what it cost. */
+/** One line of a shop trip. On a free trip, [priceMinor] is what it's worth, not what was paid. */
 data class TripLine(val itemId: Long, val amount: Double, val priceMinor: Long?, val onSale: Boolean = false)
 
 object Trip {

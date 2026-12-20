@@ -69,6 +69,9 @@ class VoiceTest {
         assertTrue(h.note.contains("sandwich"))
     }
 
+    @Test fun gotForFree() = assertEquals(Heard.Buy(6, 5.0, null, free = true), p("got 5 instant noodles for free"))
+    @Test fun friendsLeftMe() = assertEquals(Heard.Buy(2, 2.0, null, free = true), p("friends left me 2 kg rice"))
+    @Test fun sharedIsStillShared() = assertEquals(Heard.Use(1, 4.0, shared = true), p("shared 4 eggs with friends"))
     @Test fun emptyIsNothing() = assertNull(p("   "))
     @Test fun noItemsStillLogs() = assertTrue(Voice.parse("ate 2 eggs", emptyList()) is Heard.Quick)
     @Test fun longestNameWins() = assertEquals(Heard.Use(6, 1.0), Voice.parse("ate one instant noodles", items + VoiceItem(7, "Noodles", QtyUnit.PACKET)))

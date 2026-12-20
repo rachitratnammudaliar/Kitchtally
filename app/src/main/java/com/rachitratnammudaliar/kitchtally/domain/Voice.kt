@@ -9,7 +9,7 @@ sealed class Heard {
     data class Use(val itemId: Long, val amount: Double?, val shared: Boolean = false) : Heard()
 
     /** Bought a pantry item. */
-    data class Buy(val itemId: Long, val amount: Double?, val priceMinor: Long?) : Heard()
+    data class Buy(val itemId: Long, val amount: Double?, val priceMinor: Long?, val free: Boolean = false) : Heard()
 
     /** Something that isn't a pantry item: a meal outside, a snack. */
     data class Quick(val priceMinor: Long?, val tag: QuickTag, val note: String) : Heard()
@@ -25,6 +25,7 @@ data class VoiceItem(val id: Long, val name: String, val unit: QtyUnit)
 object Voice {
     private val buyWords = setOf("bought", "buy", "buying", "got", "purchased", "purchase", "picked", "shopped", "restocked")
     private val useWords = setOf("ate", "eat", "eaten", "eating", "used", "use", "using", "had", "have", "drank", "drink", "finished", "cooked", "consumed", "took", "made")
+    private val freeWords = listOf("for free", "free", "gift", "gifted", "given", "left me", "gave me", "got given")
     private val shareWords = setOf("shared", "share", "sharing", "gave", "friends", "friend")
     private val outWords = listOf(
         "outside", "restaurant", "cafe", "café", "canteen", "takeaway", "take away", "delivery", "wolt", "bolt food",
@@ -39,7 +40,7 @@ object Voice {
     )
     private val filler = setOf(
         "i", "i've", "ive", "just", "today", "now", "some", "the", "a", "an", "of", "for", "and", "for", "at", "my", "me", "with", "it", "was", "on",
-        "log", "add", "please", "euro", "euros", "eur", "cents", "cent", "paid",
+        "log", "add", "please", "euro", "euros", "eur", "cents", "cent", "paid", "free",
     ) + useWords + buyWords
 
     fun parse(text: String, items: List<VoiceItem>): Heard? {
@@ -64,6 +65,8 @@ object Voice {
         val clearlyOutside = listOf("outside", "restaurant", "cafe", "café", "canteen", "takeaway", "take away", "delivery", "wolt", "eating out", "ate out").any { contains(s, it) }
 
         val match = if (clearlyOutside) null else findItem(s, wordSet, items)
+        // "got 5 noodles for free", "friends left me 2 rice": stock in, nothing spent.
+        if (match != null && freeWords.any { contains(s, it) }) return Heard.Buy(match.id, amountFor(s, match), null, free = true)
         if (match != null && !(price != null && using && !buying)) {
             val amount = amountFor(s, match)
             return if (buying || (price != null && !using)) Heard.Buy(match.id, amount, price) else Heard.Use(match.id, amount, shared)

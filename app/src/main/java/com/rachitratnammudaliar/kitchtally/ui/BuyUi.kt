@@ -122,6 +122,8 @@ fun BuyDialog(
     presetItemId: Long = 0L,
     newCode: String? = null,
     forTrip: Boolean = false,
+    /** Got for free: nothing spent, the price box is what it's worth. On a free trip it's always on. */
+    freeMode: Boolean = false,
     onScan: (() -> Unit)? = null,
     onTripLine: (TripLine) -> Unit = {},
     onDismiss: () -> Unit,
@@ -134,6 +136,7 @@ fun BuyDialog(
     var shop by rememberSaveable { mutableStateOf<String?>(null) }
     var onSale by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf("") }
+    var free by rememberSaveable { mutableStateOf(freeMode) }
     LaunchedEffect(presetItemId) { if (presetItemId != 0L) itemId = presetItemId }
     val item = state.item(itemId)
     val entries = item?.let { state.entries(it.id) }.orEmpty()
@@ -151,7 +154,7 @@ fun BuyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (newCode != null && item == null) "New barcode: which item is it?" else if (forTrip) "Add to the trip" else "Bought something") },
+        title = { Text(if (newCode != null && item == null) "New barcode: which item is it?" else if (forTrip) "Add to the trip" else if (free) "Got something for free" else "Bought something") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (newCode != null && item == null) Hint("Pick it once and next time scanning this code opens it straight away.")
@@ -211,21 +214,39 @@ fun BuyDialog(
                         isError = amountBad, error = "Type a number",
                         placeholder = usualAmount?.let { "usual: ${u.label(it)}" } ?: "",
                     )
-                    NumberField(
-                        price, { price = it }, "Price paid ($currency)",
-                        isError = priceBad, error = "Type a price like 2.89",
-                        placeholder = usualPrice?.let { "last price: ${Money.minorToInput(it)}" } ?: "0.00",
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onSale = !onSale }) {
-                        Checkbox(checked = onSale, onCheckedChange = { onSale = it })
-                        Column {
-                            Text("🏷️ On sale")
-                            Text("A deal price, not used as the usual price", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!forTrip) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { free = !free }) {
+                            Checkbox(checked = free, onCheckedChange = { free = it })
+                            Column {
+                                Text("🎁 Got for free")
+                                Text("A gift or left by friends. Nothing spent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                    if (!forTrip) {
-                        Text("Shop", style = MaterialTheme.typography.labelLarge)
-                        ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shopNow, ignoreCase = true) }, { it }, { shop = if (it.equals(shopNow, ignoreCase = true)) "" else it })
+                    if (free) {
+                        NumberField(
+                            price, { price = it }, "Worth about ($currency, optional)",
+                            isError = priceBad, error = "Type a price like 2.89",
+                            placeholder = usualPrice?.let { "you paid ${Money.minorToInput(it)} last time" } ?: "leave empty if unsure",
+                        )
+                        Hint(if (usualPrice != null && price.isBlank()) "Empty: Inventory values it at what you usually pay. It's never counted as spending." else "Only used for what Inventory is worth. Never counted as spending.")
+                    } else {
+                        NumberField(
+                            price, { price = it }, "Price paid ($currency)",
+                            isError = priceBad, error = "Type a price like 2.89",
+                            placeholder = usualPrice?.let { "last price: ${Money.minorToInput(it)}" } ?: "0.00",
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onSale = !onSale }) {
+                            Checkbox(checked = onSale, onCheckedChange = { onSale = it })
+                            Column {
+                                Text("🏷️ On sale")
+                                Text("A deal price, not used as the usual price", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (!forTrip) {
+                            Text("Shop", style = MaterialTheme.typography.labelLarge)
+                            ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shopNow, ignoreCase = true) }, { it }, { shop = if (it.equals(shopNow, ignoreCase = true)) "" else it })
+                        }
                     }
                 }
             }
@@ -236,11 +257,11 @@ fun BuyDialog(
                 if (newCode != null) vm.linkBarcode(newCode, chosen.id)
                 onDismiss()
                 if (forTrip) {
-                    onTripLine(TripLine(chosen.id, q, priceMinor ?: usualPrice, onSale))
+                    onTripLine(TripLine(chosen.id, q, if (free) priceMinor else priceMinor ?: usualPrice, onSale && !free))
                 } else {
-                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                 }
-            }) { Text(if (forTrip) "Add" else "Log purchase") }
+            }) { Text(if (forTrip) "Add" else if (free) "Log it" else "Log purchase") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -261,7 +282,7 @@ private val tripSaver = Saver<List<TripLine>, List<String>>(
 
 /** A whole shop in one go: pick the shop, add what you bought, check against the receipt, save once. */
 @Composable
-fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, snackbar: SnackbarHostState, today: LocalDate, onDismiss: () -> Unit) {
+fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, snackbar: SnackbarHostState, today: LocalDate, startFree: Boolean = false, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var lines by rememberSaveable(stateSaver = tripSaver) { mutableStateOf(listOf<TripLine>()) }
     var shop by rememberSaveable { mutableStateOf("") }
@@ -270,6 +291,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     var addingItem by rememberSaveable { mutableStateOf(0L) }
     var addingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var free by rememberSaveable { mutableStateOf(startFree) }
     val scan = rememberBarcodeScan(state, snackbar) { s ->
         when (s) {
             is Scanned.Known -> { addingItem = s.itemId; addingCode = null }
@@ -285,7 +307,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     if (adding) {
         BuyDialog(
             vm, state, currency, snackbar, today,
-            presetItemId = addingItem, newCode = addingCode, forTrip = true, onScan = { adding = false; scan() },
+            presetItemId = addingItem, newCode = addingCode, forTrip = true, freeMode = free, onScan = { adding = false; scan() },
             onTripLine = { lines = Trip.add(lines, it) },
             onDismiss = { adding = false; addingItem = 0L; addingCode = null },
         )
@@ -304,32 +326,45 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { leave() }) { Text("Close") }
-                    Text("🧾 Shop trip", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (free) "🎁 Got for free" else "🧾 Shop trip", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Button(enabled = lines.isNotEmpty(), onClick = {
-                        vm.logTrip(state, shop, lines) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                        vm.logTrip(state, shop, lines, free) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                         onDismiss()
                     }) { Text("Save") }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Where did you shop?", style = MaterialTheme.typography.labelLarge)
-                    ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shop, ignoreCase = true) }, { it }, { shop = if (it.equals(shop, ignoreCase = true)) "" else it })
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = lines.isEmpty()) { free = !free }) {
+                        Checkbox(checked = free, onCheckedChange = { free = it }, enabled = lines.isEmpty())
+                        Column {
+                            Text("🎁 Got for free")
+                            Text(if (lines.isEmpty()) "Gifts or things friends left you. Nothing spent." else "Set before adding things.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (!free) {
+                        Text("Where did you shop?", style = MaterialTheme.typography.labelLarge)
+                        ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shop, ignoreCase = true) }, { it }, { shop = if (it.equals(shop, ignoreCase = true)) "" else it })
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { addingItem = 0L; addingCode = null; adding = true }, modifier = Modifier.weight(1f)) { Text("+ Add item") }
                         OutlinedButton(onClick = scan, modifier = Modifier.weight(1f)) { Text("📷 Scan") }
                     }
-                    if (lines.isEmpty()) Hint("Add each thing from your receipt with what it cost. Same item twice adds up.")
+                    if (lines.isEmpty()) Hint(if (free) "Add each thing with how many. Its worth is optional: leave it empty if you don't know." else "Add each thing from your receipt with what it cost. Same item twice adds up.")
                     lines.forEach { line ->
                         val it = state.item(line.itemId) ?: return@forEach
-                        TripRow(it, line, currency) { lines = lines.filterNot { l -> l.itemId == line.itemId } }
+                        TripRow(it, line, currency, free) { lines = lines.filterNot { l -> l.itemId == line.itemId } }
                     }
                     HorizontalDivider()
-                    NumberField(receipt, { receipt = it }, "Receipt total (optional)", isError = receipt.isNotBlank() && receiptMinor == null, error = "Type a price like 23.40", placeholder = "from the bottom of the receipt")
+                    if (!free) NumberField(receipt, { receipt = it }, "Receipt total (optional)", isError = receipt.isNotBlank() && receiptMinor == null, error = "Type a price like 23.40", placeholder = "from the bottom of the receipt")
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${lines.size} thing${if (lines.size == 1) "" else "s"} · ${Money.format(total, currency)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${lines.size} thing${if (lines.size == 1) "" else "s"} · ${if (free) "worth about " else ""}${Money.format(total, currency)}",
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                            )
                             val noPrice = lines.count { it.priceMinor == null }
-                            if (noPrice > 0) Text("$noPrice without a price", style = MaterialTheme.typography.bodySmall)
-                            if (receiptMinor != null) {
+                            if (noPrice > 0) Text("$noPrice without a ${if (free) "value: Inventory uses what you usually pay" else "price"}", style = MaterialTheme.typography.bodySmall)
+                            if (free) Text("Nothing spent. Weekly and your budget stay the same.", style = MaterialTheme.typography.bodySmall)
+                            if (!free && receiptMinor != null) {
                                 val diff = Trip.differenceMinor(lines, receiptMinor)
                                 Text(
                                     when {
@@ -350,7 +385,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
 }
 
 @Composable
-private fun TripRow(item: Item, line: TripLine, currency: String, onRemove: () -> Unit) {
+private fun TripRow(item: Item, line: TripLine, currency: String, free: Boolean, onRemove: () -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Categories.emojiFor(item.category))
@@ -359,7 +394,7 @@ private fun TripRow(item: Item, line: TripLine, currency: String, onRemove: () -
                 Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.unitValue().label(line.amount) + if (line.onSale) " · 🏷️ on sale" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(line.priceMinor?.let { Money.format(it, currency) } ?: "no price", fontWeight = FontWeight.Medium)
+            Text(line.priceMinor?.let { (if (free) "≈ " else "") + Money.format(it, currency) } ?: if (free) "🎁" else "no price", fontWeight = FontWeight.Medium)
             TextButton(onClick = onRemove) { Text("✕", modifier = Modifier.semantics { contentDescription = "Remove ${item.name}" }) }
         }
     }
@@ -367,10 +402,13 @@ private fun TripRow(item: Item, line: TripLine, currency: String, onRemove: () -
 
 /** Kept small so it can sit under the To buy box: Bought something else, Shop trip, Scan. */
 @Composable
-fun BuyShortcuts(onBought: () -> Unit, onTrip: () -> Unit, onScan: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onBought, modifier = Modifier.weight(1.3f)) { Text("🛒 Bought…", maxLines = 1) }
-        OutlinedButton(onClick = onTrip, modifier = Modifier.weight(1f)) { Text("🧾 Trip", maxLines = 1) }
-        OutlinedButton(onClick = onScan, modifier = Modifier.weight(0.8f)) { Text("📷", modifier = Modifier.semantics { contentDescription = "Scan barcode" }) }
+fun BuyShortcuts(onBought: () -> Unit, onTrip: () -> Unit, onScan: () -> Unit, onFree: () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onBought, modifier = Modifier.weight(1.3f)) { Text("🛒 Bought…", maxLines = 1) }
+            OutlinedButton(onClick = onTrip, modifier = Modifier.weight(1f)) { Text("🧾 Trip", maxLines = 1) }
+            OutlinedButton(onClick = onScan, modifier = Modifier.weight(0.8f)) { Text("📷", modifier = Modifier.semantics { contentDescription = "Scan barcode" }) }
+        }
+        TextButton(onClick = onFree) { Text("🎁 Got things for free? Add them here") }
     }
 }

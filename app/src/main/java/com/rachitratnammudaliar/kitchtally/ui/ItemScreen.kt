@@ -356,6 +356,7 @@ fun ItemScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(e.date().format(dateFormat))
+                    if (e.free) Text("🎁 Got for free" + (e.valueMinor?.let { ", worth about ${Money.format(it, currency)}" } ?: ""))
                     e.priceMinor?.let { Text("Paid ${Money.format(it, currency)}" + if (e.shop.isNotBlank()) " at ${e.shop}" else "") }
                     if (e.priceMinor == null && e.shop.isNotBlank()) Text("At ${e.shop}")
                     if (e.note.isNotBlank()) Text(e.note)
@@ -429,5 +430,6 @@ private fun HistoryRow(e: Event, unit: QtyUnit, currency: String, onClick: () ->
             )
         }
         e.priceMinor?.let { Text(Money.format(it, currency), style = MaterialTheme.typography.bodyMedium) }
+        if (e.free) Text("🎁 free", style = MaterialTheme.typography.bodyMedium)
     }
 }

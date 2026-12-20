@@ -129,6 +129,11 @@ data class Event(
     // Added in database version 12 (app 1.27.0).
     /** For BOUGHT: bought on sale, so the price isn't taken as the usual one. */
     val onSale: Boolean = false,
+    // Added in database version 13 (app 1.28.0).
+    /** For BOUGHT: got for free (a gift, left by friends). Nothing spent; priceMinor stays null. */
+    val free: Boolean = false,
+    /** For a free BOUGHT: roughly what it's worth, used only for Inventory value. */
+    val valueMinor: Long? = null,
 )
 
 /** A product barcode linked to an item. One item can have several (a 3-pack and a 5-pack). */
@@ -160,7 +165,7 @@ fun Event.typeValue(): EventType = EventType.fromName(type)
 
 fun Event.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
 
-fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale)
+fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale, free, valueMinor)
 
 @Dao
 interface PantryDao {
@@ -423,7 +428,15 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
-@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class, Barcode::class], version = 12, exportSchema = false)
+/** Version 12 -> 13 (app 1.28.0): things got for free, with what they're worth. */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE events ADD COLUMN free INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE events ADD COLUMN valueMinor INTEGER")
+    }
+}
+
+@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class, Barcode::class], version = 13, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pantry(): PantryDao
 
@@ -436,7 +449,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .build().also { instance = it }
             }
     }

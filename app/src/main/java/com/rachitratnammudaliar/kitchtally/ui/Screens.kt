@@ -253,12 +253,12 @@ fun KitchtallyRoot(
     onOpened: () -> Unit = {},
     vm: PantryViewModel = viewModel(),
 ) {
-    var route by rememberSaveable { mutableStateOf(if (startScreen in listOf("trip", "buyany", "voice", "log") || startScreen.startsWith("scan:")) "main" else startScreen) }
+    var route by rememberSaveable { mutableStateOf(if (startScreen in listOf("trip", "buyany", "voice", "log", "free") || startScreen.startsWith("scan:")) "main" else startScreen) }
     var tab by rememberSaveable {
         mutableStateOf(
             when {
                 startScreen in listOf("shopping", "week", "recipes", "inventory") -> startScreen
-                startScreen in listOf("trip", "buyany") || startScreen.startsWith("scan:") -> "shopping"
+                startScreen in listOf("trip", "buyany", "free") || startScreen.startsWith("scan:") -> "shopping"
                 else -> "pantry"
             },
         )
@@ -269,7 +269,7 @@ fun KitchtallyRoot(
     /** Debug screenshots can open the Log box with a sentence already heard: "log:ate 2 eggs". */
     val openLog = if (startScreen.startsWith("log:")) startScreen.removePrefix("log:").ifBlank { " " } else null
     /** Something to open straight away: from the widget ("voice", "log") or, in debug builds, "buyany", "trip", "scan:CODE". */
-    var action by rememberSaveable { mutableStateOf(startScreen.takeIf { it in listOf("voice", "log", "buyany", "trip") || it.startsWith("scan:") }) }
+    var action by rememberSaveable { mutableStateOf(startScreen.takeIf { it in listOf("voice", "log", "buyany", "trip", "free") || it.startsWith("scan:") }) }
     LaunchedEffect(openRequest) {
         if (openRequest == "shopping") {
             tab = "shopping"
@@ -387,6 +387,7 @@ private fun MainTabs(
     var buyPreset by rememberSaveable { mutableStateOf(0L) }
     var buyCode by rememberSaveable { mutableStateOf<String?>(null) }
     var tripOpen by rememberSaveable { mutableStateOf(false) }
+    var tripFree by rememberSaveable { mutableStateOf(false) }
     fun openBuy(s: Scanned?) {
         buyPreset = (s as? Scanned.Known)?.itemId ?: 0L
         buyCode = (s as? Scanned.New)?.code
@@ -400,7 +401,8 @@ private fun MainTabs(
             a == "voice" -> listen()
             a == "log" -> logOpen = true
             a == "buyany" -> openBuy(null)
-            a == "trip" -> tripOpen = true
+            a == "trip" -> { tripFree = false; tripOpen = true }
+            a == "free" -> { tripFree = true; tripOpen = true }
             a.startsWith("scan:") -> when (val read = com.rachitratnammudaliar.kitchtally.domain.Barcodes.read(a.removePrefix("scan:"))) {
                 is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Product ->
                     openBuy(state.itemForCode(read.code)?.let { Scanned.Known(it.id) } ?: Scanned.New(read.code))
@@ -443,7 +445,7 @@ private fun MainTabs(
         BuyDialog(vm, state, currency, snackbar, today, presetItemId = buyPreset, newCode = buyCode, onScan = { buyOpen = false; scan() }, onDismiss = { buyOpen = false; buyPreset = 0L; buyCode = null })
     }
     if (tripOpen && state != null) {
-        ShopTripDialog(vm, state, currency, snackbar, today) { tripOpen = false }
+        ShopTripDialog(vm, state, currency, snackbar, today, startFree = tripFree) { tripOpen = false; tripFree = false }
     }
     if (logOpen && state != null) {
         LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = listen, onDismiss = { logOpen = false; heard = ""; voiceMissing = false })
@@ -544,7 +546,7 @@ private fun MainTabs(
         val s = state ?: return@Scaffold
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (tab) {
-            "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripOpen = true }, onScan = scan)
+            "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
             "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier)
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
             "inventory" -> InventoryScreen(s, today, currency, onOpen, modifier)
@@ -585,6 +587,7 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
                     Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
                     Text("🧾  Shop trip: log a whole receipt in one go and check it against the receipt total.")
                     Text("📷  Scan barcodes: link a product once, then scanning opens it. Works offline.")
@@ -869,6 +872,7 @@ private fun ShoppingList(
     onBoughtElse: () -> Unit = {},
     onTrip: () -> Unit = {},
     onScan: () -> Unit = {},
+    onFree: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var newText by rememberSaveable { mutableStateOf("") }
@@ -1002,7 +1006,7 @@ private fun ShoppingList(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            BuyShortcuts(onBought = onBoughtElse, onTrip = onTrip, onScan = onScan)
+            BuyShortcuts(onBought = onBoughtElse, onTrip = onTrip, onScan = onScan, onFree = onFree)
         }
         if (ticked.isNotEmpty()) {
             item(key = "ticked-budget") {
@@ -1332,7 +1336,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                                     Text(thing.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(thing.unitValue().label(e.quantity), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text(e.priceMinor?.let { Money.format(it, currency) } ?: "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(e.priceMinor?.let { Money.format(it, currency) } ?: if (e.free) "🎁 free" else "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                     }

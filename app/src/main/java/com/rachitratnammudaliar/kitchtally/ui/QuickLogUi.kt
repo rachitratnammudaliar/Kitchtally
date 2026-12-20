@@ -180,6 +180,7 @@ fun LogDialog(
     var amount by rememberSaveable { mutableStateOf("") }
     var price by rememberSaveable { mutableStateOf("") }
     var shared by rememberSaveable { mutableStateOf(false) }
+    var free by rememberSaveable { mutableStateOf(false) }
     var tag by rememberSaveable { mutableStateOf(QuickTag.EATING_OUT) }
     var note by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -204,10 +205,10 @@ fun LogDialog(
                 understood = "Use of ${state.item(h.itemId)?.name}"
             }
             is Heard.Buy -> {
-                kind = LogKind.BUY; itemId = h.itemId
+                kind = LogKind.BUY; itemId = h.itemId; free = h.free
                 amount = showAmount(h.amount, state.item(h.itemId))
                 price = h.priceMinor?.let { Money.minorToInput(it) }.orEmpty()
-                understood = "Purchase of ${state.item(h.itemId)?.name}"
+                understood = (if (h.free) "Got for free: " else "Purchase of ") + "${state.item(h.itemId)?.name}"
             }
             is Heard.Quick -> {
                 kind = LogKind.QUICK; tag = h.tag; note = h.note
@@ -305,7 +306,11 @@ fun LogDialog(
                                 Text("Shared with friends")
                             }
                         } else {
-                            NumberField(price, { price = it }, "Price paid (optional)", isError = priceBad, error = "Type a price like 2.89", placeholder = "last price")
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { free = !free }) {
+                                Checkbox(checked = free, onCheckedChange = { free = it })
+                                Text("🎁 Got for free")
+                            }
+                            NumberField(price, { price = it }, if (free) "Worth about (optional)" else "Price paid (optional)", isError = priceBad, error = "Type a price like 2.89", placeholder = if (free) "only for Inventory" else "last price")
                         }
                     }
                 }
@@ -318,7 +323,7 @@ fun LogDialog(
                 when (kind) {
                     LogKind.QUICK -> vm.addQuickLog(priceMinor, tag, note, onDone = done)
                     LogKind.USE -> item?.let { vm.useAmount(state, it, amountValue, shared, done) }
-                    LogKind.BUY -> item?.let { vm.buyHeard(state, it, amountValue, priceMinor, done) }
+                    LogKind.BUY -> item?.let { vm.buy(state, it, amountValue, priceMinor, null, false, free = free, valueMinor = if (free) priceMinor else null, onDone = done) }
                 }
             }) { Text("Log it") }
         },
@@ -421,7 +426,12 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                         StatTile(Money.format(summary.longMinor, currency), "Long-lasting", Modifier.weight(1f)) { filter = INV_LONG }
                         StatTile(Money.format(summary.everydayMinor, currency), "Food & everyday", Modifier.weight(1f)) { filter = INV_ALL }
                     }
-                    if (summary.unpriced > 0) Text("${summary.unpriced} without a price aren't counted. Add a price when you next buy them.", style = MaterialTheme.typography.bodySmall, color = on)
+                    val freeCount = Inventory.freeCount(state.entriesByItem)
+                    if (freeCount > 0) {
+                        val freeWorth = Inventory.freeMinor(state.entriesByItem)
+                        Text("🎁 $freeCount thing${if (freeCount == 1) "" else "s"} got for free" + if (freeWorth > 0) ", worth about ${Money.format(freeWorth, currency)} when you got them" else "", style = MaterialTheme.typography.bodySmall, color = on)
+                    }
+                    if (summary.unpriced > 0) Text("${summary.unpriced} without a price aren't counted. Tap one, open its purchase and add what it's worth.", style = MaterialTheme.typography.bodySmall, color = on)
                 }
             }
         }

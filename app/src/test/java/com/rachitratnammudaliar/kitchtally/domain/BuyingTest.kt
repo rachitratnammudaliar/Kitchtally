@@ -77,4 +77,30 @@ class BuyingTest {
         val e = listOf(Entry(EventType.BOUGHT, d, 1.0, 200), Entry(EventType.BOUGHT, d, 1.0, 100, onSale = true))
         assertEquals(300L, Inventory.worthMinor(e, 2.0))
     }
+
+    @Test fun freeThingsCountAtTheirValueInInventory() {
+        val e = listOf(Entry(EventType.BOUGHT, d, 5.0, null, free = true, valueMinor = 300))
+        assertEquals(180L, Inventory.worthMinor(e, 3.0))
+    }
+
+    @Test fun freeWithoutValueUsesWhatYouPaidBefore() {
+        val e = listOf(Entry(EventType.BOUGHT, d.minusDays(5), 2.0, 200), Entry(EventType.BOUGHT, d, 4.0, null, free = true))
+        assertEquals(500L, Inventory.worthMinor(e, 5.0))
+    }
+
+    @Test fun freeWithoutAnyPriceIsUnknown() = assertNull(Inventory.worthMinor(listOf(Entry(EventType.BOUGHT, d, 4.0, null, free = true)), 4.0))
+
+    @Test fun freeIsNotSpending() {
+        val m = mapOf(1L to listOf(Entry(EventType.BOUGHT, d, 5.0, null, free = true, valueMinor = 300), Entry(EventType.BOUGHT, d, 1.0, 120)))
+        assertEquals(120L, Pantry.spentBetween(m, d, d))
+        assertEquals(300L, Inventory.freeMinor(m))
+        assertEquals(1, Inventory.freeCount(m))
+    }
+
+    @Test fun freeIsNotTheUsualPriceOrUsualBuy() {
+        val e = listOf(Entry(EventType.BOUGHT, d.minusDays(3), 1.0, 150, "IKI"), Entry(EventType.BOUGHT, d, 6.0, null, free = true, valueMinor = 600))
+        assertEquals(150L, Pantry.priceFor(e, 1.0))
+        assertEquals("IKI", Pantry.lastBought(e)?.shop)
+        assertEquals(emptyList<Long>(), UsualBuys.ids(mapOf(9L to listOf(Entry(EventType.BOUGHT, d, 1.0, null, free = true))), d))
+    }
 }

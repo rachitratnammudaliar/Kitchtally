@@ -36,12 +36,22 @@ object Inventory {
      */
     fun worthMinor(entries: List<Entry>, stock: Double): Long? {
         if (stock <= 0) return 0L
-        val paid = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 && it.priceMinor != null }
+        // What you paid, or for free things what they're worth.
+        val paid = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 && worthOf(it) != null }
         val qty = paid.sumOf { it.quantity }
         if (qty <= 0) return null
-        val total = paid.sumOf { it.priceMinor ?: 0L }
+        val total = paid.sumOf { worthOf(it) ?: 0L }
         return Math.round(stock * total / qty)
     }
+
+    private fun worthOf(e: Entry): Long? = e.priceMinor ?: if (e.free) e.valueMinor else null
+
+    /** What everything you got for free was worth when you got it (as you guessed it). */
+    fun freeMinor(entriesByItem: Map<Long, List<Entry>>): Long =
+        entriesByItem.values.sumOf { list -> list.filter { it.type == EventType.BOUGHT && it.free }.sumOf { it.valueMinor ?: 0L } }
+
+    fun freeCount(entriesByItem: Map<Long, List<Entry>>): Int =
+        entriesByItem.values.sumOf { list -> list.count { it.type == EventType.BOUGHT && it.free } }
 
     data class Line(val itemId: Long, val category: String, val worthMinor: Long?, val long: Boolean, val low: Boolean)
 

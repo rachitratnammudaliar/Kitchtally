@@ -40,7 +40,7 @@ class MigrationTest {
             db.version = 1
         }
 
-        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build()
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build()
         try {
             runBlocking {
                 val dao = room.pantry()
@@ -73,6 +73,12 @@ class MigrationTest {
                 val anyItem = dao.items().first()
                 dao.insert(Barcode("4006381333931", anyItem.id))
                 assertEquals(anyItem.id, dao.barcodes().single().itemId)
+                // Version 13: old purchases weren't free; a free one keeps its value and no price.
+                assertTrue(dao.events().none { it.free })
+                dao.insert(Event(itemId = anyItem.id, type = "BOUGHT", epochDay = 20003, quantity = 2.0, free = true, valueMinor = 240))
+                val gift = dao.events().single { it.free }
+                assertEquals(240L, gift.valueMinor)
+                assertEquals(null, gift.priceMinor)
             }
         } finally {
             room.close()
