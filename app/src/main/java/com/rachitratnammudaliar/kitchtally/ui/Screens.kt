@@ -378,6 +378,7 @@ private fun MainTabs(
     onTicked: (List<Long>) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
     var logOpen by rememberSaveable { mutableStateOf(openLog != null) }
     var heard by rememberSaveable { mutableStateOf(openLog?.trim().orEmpty()) }
     var voiceMissing by rememberSaveable { mutableStateOf(false) }
@@ -409,7 +410,6 @@ private fun MainTabs(
         onActionDone()
     }
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
     val cookingOn by vm.cookingOn.collectAsStateWithLifecycle()
     val tab = if (tabIn == "recipes" && !cookingOn) "pantry" else tabIn
     val toBuy = state?.let { toBuyCount(it, today) } ?: 0
