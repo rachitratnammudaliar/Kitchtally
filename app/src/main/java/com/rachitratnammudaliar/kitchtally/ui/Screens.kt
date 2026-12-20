@@ -228,10 +228,10 @@ fun orderedCategories(used: List<String>): List<String> {
 }
 
 /** Shows an Undo snackbar for a quick action. */
-fun CoroutineScope.undoSnackbar(host: SnackbarHostState, message: String, onUndo: () -> Unit) {
+fun CoroutineScope.undoSnackbar(host: SnackbarHostState, message: String, long: Boolean = false, onUndo: () -> Unit) {
     launch {
         host.currentSnackbarData?.dismiss()
-        val result = host.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+        val result = host.showSnackbar(message, actionLabel = "Undo", duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) onUndo()
     }
 }
@@ -1275,7 +1275,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             log, currency,
             onDismiss = { editingLog = 0L },
             onSave = { editingLog = 0L; vm.updateQuickLog(it) },
-            onDelete = { editingLog = 0L; vm.deleteQuickLog(log) { undo -> scope.undoSnackbar(snackbar, "Deleted ${log.note.ifBlank { "quick log" }}", undo) } },
+            onDelete = { editingLog = 0L; vm.deleteQuickLog(log) { undo -> scope.undoSnackbar(snackbar, "Deleted ${log.note.ifBlank { "quick log" }}", long = true, onUndo = undo) } },
         )
     }
     state.events.firstOrNull { it.id == editing }?.let { event ->
