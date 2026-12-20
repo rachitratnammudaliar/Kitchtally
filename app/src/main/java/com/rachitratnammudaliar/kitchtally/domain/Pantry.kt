@@ -150,6 +150,8 @@ data class Entry(
     /** The database row, so the screens can edit or delete this entry. */
     val id: Long = 0,
     val createdAt: Long = 0,
+    /** For BOUGHT: bought on sale, so its price isn't used as the usual price. */
+    val onSale: Boolean = false,
     /** A use logged before "Start new week" was tapped, on the same day: kept in stock, left out of the new week. */
     val uncounted: Boolean = false,
 ) {
@@ -471,8 +473,11 @@ object Pantry {
         entries.filter { it.type == EventType.BOUGHT }.maxByOrNull { it.date }
 
     /** The latest purchase that had a price, for pre-filling the next one. */
-    fun lastPriced(entries: List<Entry>): Entry? =
-        entries.filter { it.type == EventType.BOUGHT && it.priceMinor != null && it.quantity > 0 }.maxByOrNull { it.date }
+    fun lastPriced(entries: List<Entry>): Entry? {
+        val priced = entries.filter { it.type == EventType.BOUGHT && it.priceMinor != null && it.quantity > 0 }
+        // A one-off sale price isn't the usual price; use it only if nothing else has a price.
+        return (priced.filter { !it.onSale }.ifEmpty { priced }).maxWithOrNull(compareBy<Entry>({ it.date }, { it.createdAt }))
+    }
 
     /** Price per unit (per kg, per packet...) of a purchase, rounded to the cent. Grams and ml give per kg and per litre. */
     fun unitPriceMinor(e: Entry, unit: QtyUnit = QtyUnit.PIECE): Long? {
@@ -500,7 +505,7 @@ object Pantry {
     fun cheaperElsewhere(entries: List<Entry>, unit: QtyUnit, unitPriceMinor: Long, shop: String, today: LocalDate, days: Long = 180): Cheaper? {
         val from = today.minusDays(days)
         return entries
-            .filter { it.type == EventType.BOUGHT && it.shop.isNotBlank() && !it.shop.trim().equals(shop.trim(), ignoreCase = true) && !it.date.isBefore(from) }
+            .filter { it.type == EventType.BOUGHT && !it.onSale && it.shop.isNotBlank() && !it.shop.trim().equals(shop.trim(), ignoreCase = true) && !it.date.isBefore(from) }
             .groupBy { it.shop.trim().lowercase() }
             .mapNotNull { (_, list) ->
                 val latest = list.filter { it.priceMinor != null }.maxByOrNull { it.date } ?: return@mapNotNull null

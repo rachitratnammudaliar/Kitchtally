@@ -95,15 +95,23 @@ fun PhotoButtons(
         if (ok && uri != null) store(uri)
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) store(uri) }
+    fun openCamera() {
+        try {
+            val uri = PhotoStore.cameraUri(context)
+            cameraUri = uri
+            camera.launch(uri)
+        } catch (e: Exception) {
+            scope.launch { snackbar.showSnackbar("No camera app found") }
+        }
+    }
+    // The app asks for the camera (for barcodes), so Android wants that allowed before taking photos too.
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) openCamera() else scope.launch { snackbar.showSnackbar("Camera is off for Kitchtally. Use Choose to pick a photo instead.") }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = {
-            try {
-                val uri = PhotoStore.cameraUri(context)
-                cameraUri = uri
-                camera.launch(uri)
-            } catch (e: Exception) {
-                scope.launch { snackbar.showSnackbar("No camera app found") }
-            }
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) openCamera()
+            else askCamera.launch(android.Manifest.permission.CAMERA)
         }) { Text(takeLabel) }
         OutlinedButton(onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Choose") }
         if (hasPhoto) TextButton(onClick = onRemove) { Text("Remove") }
@@ -495,6 +503,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
     var originalReceipt by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var craving by rememberSaveable { mutableStateOf(false) }
+    var onSale by rememberSaveable { mutableStateOf(false) }
     var expiryDay by rememberSaveable { mutableStateOf(0L) }
     var mealsText by rememberSaveable { mutableStateOf("") }
     var showErrors by rememberSaveable { mutableStateOf(false) }
@@ -512,6 +521,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
             originalReceipt = existing.receiptFile
             note = existing.note
             craving = existing.craving
+            onSale = existing.onSale
             expiryDay = existing.expiryDay
         } else {
             nextWeek = forNextUntil > today.toEpochDay()
@@ -572,6 +582,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
                 receiptFile = receipt,
                 note = note.trim(),
                 craving = craving,
+                onSale = onSale,
                 expiryDay = expiryDay,
                 createdAt = existing?.createdAt ?: System.currentTimeMillis(),
                 countsFromDay = if (nextWeek) Pantry.weekStart(LocalDate.ofEpochDay(day), DayOfWeek.of(weekFirst)).plusWeeks(1).toEpochDay() else null,
@@ -708,6 +719,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
                 }) { Text(if (expiryDay > 0) "Best before ${LocalDate.ofEpochDay(expiryDay)}" else "Pick a date") }
                 if (expiryDay > 0) TextButton(onClick = { expiryDay = 0L }) { Text("Clear") }
             }
+            SwitchRow("On sale", "A deal price. It isn't used as the usual price for this item.", onSale) { onSale = it }
             SwitchRow("Bought on a craving", "Not needed, just wanted it. Counted as money wasted on Weekly.", craving) { craving = it }
             Text(
                 "Saving adds ${qty?.let { unit.label(it) } ?: "it"} to your stock" + if (item.refillNeeded) " and takes it off the shopping list." else ".",

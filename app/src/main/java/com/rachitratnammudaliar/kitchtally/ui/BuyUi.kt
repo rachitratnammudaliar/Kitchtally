@@ -1,0 +1,376 @@
+package com.rachitratnammudaliar.kitchtally.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.rachitratnammudaliar.kitchtally.data.Item
+import com.rachitratnammudaliar.kitchtally.data.unitValue
+import com.rachitratnammudaliar.kitchtally.domain.Barcodes
+import com.rachitratnammudaliar.kitchtally.domain.Categories
+import com.rachitratnammudaliar.kitchtally.domain.Money
+import com.rachitratnammudaliar.kitchtally.domain.Pantry
+import com.rachitratnammudaliar.kitchtally.domain.Qty
+import com.rachitratnammudaliar.kitchtally.domain.Shops
+import com.rachitratnammudaliar.kitchtally.domain.Trip
+import com.rachitratnammudaliar.kitchtally.domain.TripLine
+import com.rachitratnammudaliar.kitchtally.domain.UsualBuys
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/* ============================ Barcode scanning ============================ */
+
+/** What a scan found, ready for the purchase box. */
+sealed class Scanned {
+    data class Known(val itemId: Long) : Scanned()
+    data class New(val code: String) : Scanned()
+}
+
+/**
+ * Opens the camera scanner (offline). Linked codes come back as the item; new codes as a code to link.
+ * Weighing labels and non-product codes get a short explanation instead.
+ */
+@Composable
+fun rememberBarcodeScan(state: PantryState?, snackbar: SnackbarHostState, onScanned: (Scanned) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents ?: return@rememberLauncherForActivityResult
+        when (val read = Barcodes.read(raw)) {
+            is Barcodes.Read.Product -> {
+                val item = state?.itemForCode(read.code)
+                onScanned(if (item != null) Scanned.Known(item.id) else Scanned.New(read.code))
+            }
+            Barcodes.Read.Weighed -> scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar("That's the shop's weighing label. It changes every time, so pick the item instead.", duration = androidx.compose.material3.SnackbarDuration.Long)
+            }
+            Barcodes.Read.NotProduct -> scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar("That isn't a product barcode. Try the one with numbers under it.", duration = androidx.compose.material3.SnackbarDuration.Long)
+            }
+        }
+    }
+    return {
+        launcher.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.PRODUCT_CODE_TYPES)
+                .setPrompt("Point at the barcode")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false),
+        )
+    }
+}
+
+/* ============================ One purchase ============================ */
+
+/**
+ * Log a purchase of any item, on the To buy list or not. Search, a usual buy, a scan, or a new item by name.
+ * [forTrip] adds a line to a shop trip instead of saving straight away.
+ * [newCode] is a barcode scanned for the first time: it's linked to the item picked here.
+ */
+@Composable
+fun BuyDialog(
+    vm: PantryViewModel,
+    state: PantryState,
+    currency: String,
+    snackbar: SnackbarHostState,
+    today: LocalDate,
+    presetItemId: Long = 0L,
+    newCode: String? = null,
+    forTrip: Boolean = false,
+    onScan: (() -> Unit)? = null,
+    onTripLine: (TripLine) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var itemId by rememberSaveable { mutableStateOf(presetItemId) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var shop by rememberSaveable { mutableStateOf<String?>(null) }
+    var onSale by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(presetItemId) { if (presetItemId != 0L) itemId = presetItemId }
+    val item = state.item(itemId)
+    val entries = item?.let { state.entries(it.id) }.orEmpty()
+    val unit = item?.unitValue()
+    val usualAmount = item?.let { Pantry.buyAmount(it.unitValue(), entries, it.packSize) }
+    val amountValue = amount.takeIf { it.isNotBlank() }?.let { Qty.parse(it) }?.let { if (unit?.isLevel == true) it / 100 else it }
+    val amountBad = amount.isNotBlank() && (amountValue == null || amountValue <= 0)
+    val q = amountValue ?: usualAmount ?: 1.0
+    val priceMinor = price.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
+    val priceBad = price.isNotBlank() && priceMinor == null
+    val usualPrice = item?.let { Pantry.priceFor(entries, q) }
+    val lastShop = Pantry.lastShop(entries)
+    val shopNow = shop ?: lastShop
+    val shopOptions = Shops.options(state.events.map { it.shop }.filter { it.isNotBlank() }.distinct())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (newCode != null && item == null) "New barcode: which item is it?" else if (forTrip) "Add to the trip" else "Bought something") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (newCode != null && item == null) Hint("Pick it once and next time scanning this code opens it straight away.")
+                if (item == null) {
+                    if (creating.isNotEmpty()) {
+                        Text("Adding $creating…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = search, onValueChange = { search = it.take(40) }, label = { Text("Search your items") },
+                                singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f),
+                            )
+                            if (onScan != null && newCode == null) {
+                                IconButton(onClick = onScan) { Text("📷", modifier = Modifier.semantics { contentDescription = "Scan barcode" }) }
+                            }
+                        }
+                        val term = search.trim()
+                        if (term.isEmpty()) {
+                            val usual = UsualBuys.ids(state.entriesByItem, today).mapNotNull { state.item(it) }
+                            if (usual.isNotEmpty()) {
+                                Text("Usual buys", style = MaterialTheme.typography.labelLarge)
+                                ChipRow(usual, null, { "${Categories.emojiFor(it.category)} ${it.name}" }, { itemId = it.id })
+                            }
+                        } else {
+                            val matches = state.items.filter { it.name.contains(term, ignoreCase = true) }
+                                .sortedWith(compareBy({ !it.name.startsWith(term, ignoreCase = true) }, { it.name.lowercase() })).take(6)
+                            // Right under the search box, so the keyboard never hides it.
+                            if (matches.none { it.name.equals(term, ignoreCase = true) }) {
+                                OutlinedButton(onClick = {
+                                    creating = term
+                                    vm.createItem(term) { id -> itemId = id; creating = "" }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("+ Add $term as a new item", maxLines = 2) }
+                            }
+                            matches.forEach { m ->
+                                Row(Modifier.fillMaxWidth().clickable { itemId = m.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${Categories.emojiFor(m.category)}  ${m.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ItemImage(item.name, item.photoFile, size = 40.dp, category = item.category)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(item.unitValue().leftLabel(state.stock(item.id)) + " now", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (newCode == null && presetItemId == 0L) TextButton(onClick = { itemId = 0L; amount = ""; price = "" }) { Text("Change") }
+                    }
+                    if (newCode != null) Hint("This barcode will open ${item.name} from now on.")
+                    val u = item.unitValue()
+                    NumberField(
+                        amount, { amount = it },
+                        if (u.isLevel) "How much, in % (100 = one full)" else "How many ${u.plural}",
+                        isError = amountBad, error = "Type a number",
+                        placeholder = usualAmount?.let { "usual: ${u.label(it)}" } ?: "",
+                    )
+                    NumberField(
+                        price, { price = it }, "Price paid ($currency)",
+                        isError = priceBad, error = "Type a price like 2.89",
+                        placeholder = usualPrice?.let { "last price: ${Money.minorToInput(it)}" } ?: "0.00",
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onSale = !onSale }) {
+                        Checkbox(checked = onSale, onCheckedChange = { onSale = it })
+                        Column {
+                            Text("🏷️ On sale")
+                            Text("A deal price, not used as the usual price", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (!forTrip) {
+                        Text("Shop", style = MaterialTheme.typography.labelLarge)
+                        ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shopNow, ignoreCase = true) }, { it }, { shop = if (it.equals(shopNow, ignoreCase = true)) "" else it })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = item != null && !amountBad && !priceBad, onClick = {
+                val chosen = item ?: return@TextButton
+                if (newCode != null) vm.linkBarcode(newCode, chosen.id)
+                onDismiss()
+                if (forTrip) {
+                    onTripLine(TripLine(chosen.id, q, priceMinor ?: usualPrice, onSale))
+                } else {
+                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                }
+            }) { Text(if (forTrip) "Add" else "Log purchase") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/* ============================ Shop trip ============================ */
+
+private val tripSaver = Saver<List<TripLine>, List<String>>(
+    save = { lines -> lines.map { "${it.itemId}|${it.amount}|${it.priceMinor ?: ""}|${it.onSale}" } },
+    restore = { saved ->
+        saved.mapNotNull { s ->
+            val p = s.split("|")
+            val id = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            TripLine(id, p.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null, p.getOrNull(2)?.toLongOrNull(), p.getOrNull(3) == "true")
+        }
+    },
+)
+
+/** A whole shop in one go: pick the shop, add what you bought, check against the receipt, save once. */
+@Composable
+fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, snackbar: SnackbarHostState, today: LocalDate, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var lines by rememberSaveable(stateSaver = tripSaver) { mutableStateOf(listOf<TripLine>()) }
+    var shop by rememberSaveable { mutableStateOf("") }
+    var receipt by rememberSaveable { mutableStateOf("") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var addingItem by rememberSaveable { mutableStateOf(0L) }
+    var addingCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val scan = rememberBarcodeScan(state, snackbar) { s ->
+        when (s) {
+            is Scanned.Known -> { addingItem = s.itemId; addingCode = null }
+            is Scanned.New -> { addingItem = 0L; addingCode = s.code }
+        }
+        adding = true
+    }
+    val shopOptions = Shops.options(state.events.map { it.shop }.filter { it.isNotBlank() }.distinct())
+    val total = Trip.totalMinor(lines)
+    val receiptMinor = receipt.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
+    fun leave() { if (lines.isEmpty()) onDismiss() else confirmLeave = true }
+
+    if (adding) {
+        BuyDialog(
+            vm, state, currency, snackbar, today,
+            presetItemId = addingItem, newCode = addingCode, forTrip = true, onScan = { adding = false; scan() },
+            onTripLine = { lines = Trip.add(lines, it) },
+            onDismiss = { adding = false; addingItem = 0L; addingCode = null },
+        )
+    }
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text("Leave without saving?") },
+            text = { Text("The ${lines.size} things you added won't be logged.") },
+            confirmButton = { TextButton(onClick = { confirmLeave = false; onDismiss() }) { Text("Leave") } },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep going") } },
+        )
+    }
+    Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { leave() }) { Text("Close") }
+                    Text("🧾 Shop trip", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Button(enabled = lines.isNotEmpty(), onClick = {
+                        vm.logTrip(state, shop, lines) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                        onDismiss()
+                    }) { Text("Save") }
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Where did you shop?", style = MaterialTheme.typography.labelLarge)
+                    ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shop, ignoreCase = true) }, { it }, { shop = if (it.equals(shop, ignoreCase = true)) "" else it })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { addingItem = 0L; addingCode = null; adding = true }, modifier = Modifier.weight(1f)) { Text("+ Add item") }
+                        OutlinedButton(onClick = scan, modifier = Modifier.weight(1f)) { Text("📷 Scan") }
+                    }
+                    if (lines.isEmpty()) Hint("Add each thing from your receipt with what it cost. Same item twice adds up.")
+                    lines.forEach { line ->
+                        val it = state.item(line.itemId) ?: return@forEach
+                        TripRow(it, line, currency) { lines = lines.filterNot { l -> l.itemId == line.itemId } }
+                    }
+                    HorizontalDivider()
+                    NumberField(receipt, { receipt = it }, "Receipt total (optional)", isError = receipt.isNotBlank() && receiptMinor == null, error = "Type a price like 23.40", placeholder = "from the bottom of the receipt")
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${lines.size} thing${if (lines.size == 1) "" else "s"} · ${Money.format(total, currency)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            val noPrice = lines.count { it.priceMinor == null }
+                            if (noPrice > 0) Text("$noPrice without a price", style = MaterialTheme.typography.bodySmall)
+                            if (receiptMinor != null) {
+                                val diff = Trip.differenceMinor(lines, receiptMinor)
+                                Text(
+                                    when {
+                                        diff == 0L -> "✅ Matches the receipt"
+                                        diff > 0 -> "⚠️ ${Money.format(diff, currency)} less than the receipt. Something missing, or a price too low?"
+                                        else -> "⚠️ ${Money.format(-diff, currency)} more than the receipt. A price too high, or added twice?"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.padding(bottom = 24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripRow(item: Item, line: TripLine, currency: String, onRemove: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(Categories.emojiFor(item.category))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.unitValue().label(line.amount) + if (line.onSale) " · 🏷️ on sale" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(line.priceMinor?.let { Money.format(it, currency) } ?: "no price", fontWeight = FontWeight.Medium)
+            TextButton(onClick = onRemove) { Text("✕", modifier = Modifier.semantics { contentDescription = "Remove ${item.name}" }) }
+        }
+    }
+}
+
+/** Kept small so it can sit under the To buy box: Bought something else, Shop trip, Scan. */
+@Composable
+fun BuyShortcuts(onBought: () -> Unit, onTrip: () -> Unit, onScan: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onBought, modifier = Modifier.weight(1.3f)) { Text("🛒 Bought…", maxLines = 1) }
+        OutlinedButton(onClick = onTrip, modifier = Modifier.weight(1f)) { Text("🧾 Trip", maxLines = 1) }
+        OutlinedButton(onClick = onScan, modifier = Modifier.weight(0.8f)) { Text("📷", modifier = Modifier.semantics { contentDescription = "Scan barcode" }) }
+    }
+}

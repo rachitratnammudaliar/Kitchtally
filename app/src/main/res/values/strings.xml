@@ -2,4 +2,6 @@
     <string name="app_name">Kitchtally</string>
     <string name="widget_loading">To buy</string>
     <string name="widget_description">What\'s on your To buy list and what\'s almost out</string>
+    <string name="widget_voice">Say what you ate or bought</string>
+    <string name="widget_log">Quick log</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -39,7 +40,7 @@ class MigrationTest {
             db.version = 1
         }
 
-        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build()
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build()
         try {
             runBlocking {
                 val dao = room.pantry()
@@ -67,6 +68,11 @@ class MigrationTest {
                 // Quick logs (version 11) can be written and read back.
                 dao.insert(QuickLog(epochDay = 20002, amountMinor = 650, tag = "EATING_OUT", note = "Kebab"))
                 assertEquals(650L, dao.quickLogs().single().amountMinor)
+                // Version 12: old purchases aren't on sale, and barcodes link to items.
+                assertTrue(dao.events().none { it.onSale })
+                val anyItem = dao.items().first()
+                dao.insert(Barcode("4006381333931", anyItem.id))
+                assertEquals(anyItem.id, dao.barcodes().single().itemId)
             }
         } finally {
             room.close()

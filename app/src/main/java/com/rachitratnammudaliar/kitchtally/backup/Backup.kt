@@ -1,6 +1,7 @@
 package com.rachitratnammudaliar.kitchtally.backup
 
 import com.rachitratnammudaliar.kitchtally.data.Event
+import com.rachitratnammudaliar.kitchtally.data.Barcode
 import com.rachitratnammudaliar.kitchtally.data.Item
 import com.rachitratnammudaliar.kitchtally.data.QuickLog
 import com.rachitratnammudaliar.kitchtally.data.Recipe
@@ -25,12 +26,13 @@ object Backup {
     private const val FORMAT = "kitchtally-backup"
     private const val VERSION = 6
 
-    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap(), val quickLogs: List<QuickLog> = emptyList())
+    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap(), val quickLogs: List<QuickLog> = emptyList(), val barcodes: List<Barcode> = emptyList())
 
     fun encode(
         items: List<Item>, events: List<Event>, notes: List<ShoppingNote> = emptyList(), recipes: List<Recipe> = emptyList(),
         dishes: List<Dish> = emptyList(), meals: List<PlannedMeal> = emptyList(), weekPlan: Map<Long, List<Long>> = emptyMap(),
         quickLogs: List<QuickLog> = emptyList(),
+        barcodes: List<Barcode> = emptyList(),
     ): String {
         val itemsJson = JSONArray()
         items.forEach { i ->
@@ -75,6 +77,7 @@ object Backup {
                     .put("createdAt", e.createdAt)
                     .put("countsFromDay", e.countsFromDay ?: JSONObject.NULL)
                     .put("craving", e.craving)
+                    .put("onSale", e.onSale)
                     .put("expiryDay", e.expiryDay),
             )
         }
@@ -100,6 +103,7 @@ object Backup {
                 JSONObject().put("epochDay", q.epochDay).put("amountMinor", q.amountMinor ?: JSONObject.NULL)
                     .put("tag", q.tag).put("note", q.note).put("createdAt", q.createdAt)
             }))
+            .put("barcodes", JSONArray(barcodes.map { JSONObject().put("code", it.code).put("itemId", it.itemId) }))
             .toString(2)
     }
 
@@ -170,6 +174,7 @@ object Backup {
                 note = o.optString("note").take(200),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 craving = type == EventType.BOUGHT && o.optBoolean("craving", false),
+                onSale = type == EventType.BOUGHT && o.optBoolean("onSale", false),
                 expiryDay = if (type == EventType.BOUGHT) o.optLong("expiryDay", 0L).coerceAtLeast(0L) else 0L,
                 countsFromDay = if (type == EventType.BOUGHT && o.has("countsFromDay") && !o.isNull("countsFromDay")) o.optLong("countsFromDay") else null,
             )
@@ -230,6 +235,13 @@ object Backup {
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
             )
         }
-        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")), quickLogs)
+        val barcodes = mutableListOf<Barcode>()
+        val codeJson = root.optJSONArray("barcodes") ?: JSONArray()
+        for (i in 0 until codeJson.length()) {
+            val o = codeJson.optJSONObject(i) ?: continue
+            val read = com.rachitratnammudaliar.kitchtally.domain.Barcodes.read(o.optString("code"))
+            if (read is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Product && o.has("itemId")) barcodes += Barcode(read.code, o.optLong("itemId"))
+        }
+        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")), quickLogs, barcodes)
     }
 }

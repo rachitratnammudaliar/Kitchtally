@@ -57,7 +57,14 @@ object ShoppingWidget {
             .putExtra(MainActivity.EXTRA_OPEN, "shopping")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun action(open: String, code: Int): PendingIntent = PendingIntent.getActivity(
+            context, code,
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, open).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val views = RemoteViews(context.packageName, R.layout.widget_shopping).apply {
+            setOnClickPendingIntent(R.id.widget_voice, action("voice", 1))
+            setOnClickPendingIntent(R.id.widget_log, action("log", 2))
             setTextViewText(R.id.widget_count, if (count == 0) "Nothing to buy" else "$count to buy")
             setTextViewText(R.id.widget_lines, if (lines.isEmpty()) "Your pantry is stocked" else lines.joinToString("\n"))
             setOnClickPendingIntent(R.id.widget_root, tap)
