@@ -52,6 +52,21 @@ PY
   adb shell input tap $xy
   sleep 2
 }
+# Taps the first tick box on screen.
+tap_checkbox() {
+  dump
+  local xy
+  xy=$(python3 - <<'PY'
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*checkable="true"[^>]*>', xml):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', m.group(0))
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups()); print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+)
+  [ -n "$xy" ] && adb shell input tap $xy && sleep 2
+}
 type_text() { adb shell input text "$(echo "$1" | sed 's/ /%s/g')"; sleep 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 open_app() {
@@ -206,6 +221,85 @@ open_app recipes; sleep 1
 open_app "item:6"; shot 17-item
 open_app "edit:6"; shot 18-edit
 open_app "buy:3:0"; shot 19-purchase
+
+
+echo "== 15. Inventory money follows every change (fresh sample data)"
+adb shell pm clear $PKG >/dev/null
+open_app "inventory"
+# Spaghetti: 2 packets bought for 1.58, 1 used, so 1 left = 0.79. Face cream: 12.90 bought, a quarter used = 9.68.
+check "€0.79" "Spaghetti, 1 packet left, is worth 0.79"
+check "€9.68" "Face cream, three quarters left, is worth 9.68"
+open_app "log:ate half a packet of spaghetti"
+tap "Log it"
+open_app "inventory"
+check "€0.40" "After using half a packet, spaghetti drops to 0.40"
+check_not "€0.79" "The old 0.79 is gone"
+open_app "log:bought 1 spaghetti for 0.79"
+tap "Log it"
+open_app "inventory"
+check "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
+shot 20-inventory-after-changes
+
+echo "== 16. A new item: no stock, no value, until it's bought"
+open_app pantry
+tap "Add item"
+tap "Name"
+type_text "Oats"
+tap "Save"
+sleep 2
+open_app "inventory"
+check_not "Oats" "Oats isn't in Inventory before buying"
+open_app "log:bought 2 oats for 1.80"
+check "Purchase of Oats" "Voice finds the new item"
+tap "Log it"
+open_app "inventory"
+check "Oats" "Oats appears after buying"
+check "€1.80" "Oats is worth what was paid"
+open_app "log:ate 2 oats"
+tap "Log it"
+open_app "inventory"
+check_not "Oats" "Used up, Oats leaves Inventory"
+
+echo "== 17. Buying without saying a price uses the last price"
+open_app "log:bought 3 tomatoes"
+tap "Log it"
+open_app "inventory"
+check "Tomatoes" "Tomatoes listed"
+shot 21-inventory-tomatoes
+
+echo "== 18. Shopping list: tick and Done shopping adds to Inventory"
+open_app shopping
+check "Body wash" "Body wash is on To buy (marked refill)"
+shot 22-shopping
+tap_checkbox
+check "Done shopping" "Done shopping appears after ticking"
+tap "Done shopping"
+sleep 2
+shot 23-after-shopping
+
+echo "== 19. Pantry search and Out of stock"
+open_app pantry
+tap "Out of stock"
+check "Instant noodles" "Noodles are out of stock"
+check "Oats" "Used-up Oats is out of stock"
+open_app pantry
+tap "Search your pantry"
+type_text "egg"
+sleep 1
+check "Eggs" "Search finds Eggs"
+check_not "Basmati rice" "Search hides others"
+shot 24-search
+
+echo "== 20. Settings and the week"
+open_app pantry
+tap "Settings"
+check "Look" "Settings opens"
+shot 25-settings
+adb shell input keyevent KEYCODE_BACK; sleep 2
+open_app week
+check "Spent this week" "Weekly works after all changes"
+check "Oats" "Oats shows in the week's used list"
+shot 26-week-end
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
