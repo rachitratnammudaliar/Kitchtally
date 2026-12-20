@@ -42,7 +42,7 @@ shot item:6 item
 shot shopping shopping
 shot week week
 shot inventory inventory
-shot "log:kebab outside 6 euro 50" quick-log
+shot log:kebab quick-log
 shot recipes recipes
 shot buy:3:0 purchase
 shot edit:6 edit
