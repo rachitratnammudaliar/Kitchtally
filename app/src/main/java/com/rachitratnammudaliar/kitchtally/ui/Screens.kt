@@ -228,7 +228,10 @@ fun orderedCategories(used: List<String>): List<String> {
 }
 
 /** Shows an Undo snackbar for a quick action. */
-fun CoroutineScope.undoSnackbar(host: SnackbarHostState, message: String, long: Boolean = false, onUndo: () -> Unit) {
+fun CoroutineScope.undoSnackbar(host: SnackbarHostState, message: String, onUndo: () -> Unit) = undoSnackbar(host, message, false, onUndo)
+
+/** Same, held up longer: for deletes, where there's more to lose. */
+fun CoroutineScope.undoSnackbar(host: SnackbarHostState, message: String, long: Boolean, onUndo: () -> Unit) {
     launch {
         host.currentSnackbarData?.dismiss()
         val result = host.showSnackbar(message, actionLabel = "Undo", duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
