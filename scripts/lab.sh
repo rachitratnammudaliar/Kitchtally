@@ -358,7 +358,7 @@ tap "Bought…"
 tap "Search your items"
 type_text "Paneer"
 shot 38-new-item-typed
-tap "+ Add"
+tap "as a new item"
 sleep 2
 check "Paneer" "Paneer created and picked"
 tap "Price paid"

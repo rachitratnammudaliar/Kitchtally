@@ -183,7 +183,7 @@ fun BuyDialog(
                                 OutlinedButton(onClick = {
                                     creating = term
                                     vm.createItem(term) { id -> itemId = id; creating = "" }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("+ Add \"$term\" as a new item", maxLines = 2) }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("+ Add $term as a new item", maxLines = 2) }
                             }
                             matches.forEach { m ->
                                 Row(Modifier.fillMaxWidth().clickable { itemId = m.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
