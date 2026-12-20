@@ -53,7 +53,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -89,6 +88,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -416,6 +418,10 @@ private fun MainTabs(
                     )
                 },
                 actions = {
+                    if (tab == "pantry" || tab == "week") {
+                        IconButton(onClick = listen) { Text("🎤", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Say it" }) }
+                        IconButton(onClick = { heard = ""; logOpen = true }) { Text("⚡", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Quick log" }) }
+                    }
                     if (tab == "shopping" && state != null && toBuy + state.notes.size > 0) {
                         IconButton(onClick = {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shoppingText(state, today))
@@ -455,16 +461,8 @@ private fun MainTabs(
             }
         },
         floatingActionButton = {
-            if (tab == "pantry" || tab == "week") {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SmallFloatingActionButton(onClick = listen, containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text("🎤") }
-                    if (tab == "pantry") {
-                        SmallFloatingActionButton(onClick = { heard = ""; logOpen = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) { Text("⚡") }
-                        FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, contentDescription = "Add item") }
-                    } else {
-                        ExtendedFloatingActionButton(onClick = { heard = ""; logOpen = true }, icon = { Text("⚡") }, text = { Text("Quick log") })
-                    }
-                }
+            if (tab == "pantry") {
+                FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, contentDescription = "Add item") }
             } else if (tab == "recipes") {
                 FloatingActionButton(onClick = { onEditRecipe(0L) }) { Icon(Icons.Default.Add, contentDescription = "Add recipe") }
             } else if (tab == "shopping" && tickedNow.isNotEmpty() && state != null) {
@@ -1319,7 +1317,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             }
             weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
         } else if (offset == 0L) {
-            item(key = "extras-hint") { Hint("Ate out or had a snack that isn't in your pantry? Tap ⚡ Quick log or 🎤 and say it.") }
+            item(key = "extras-hint") { Hint("Ate out or had a snack that isn't in your pantry? Tap ⚡ at the top, or 🎤 and say it.") }
         }
         item(key = "review") {
             val top = week.spentByCategory.entries.maxByOrNull { it.value }

@@ -43,6 +43,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -99,29 +103,26 @@ fun WeekNumbersCard(n: WeekNumbers, currency: String, big: Boolean, modifier: Mo
         shape = RoundedCornerShape(if (big) 28.dp else 22.dp),
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer),
     ) {
-        Row(Modifier.padding(horizontal = if (big) 20.dp else 16.dp, vertical = if (big) 18.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.padding(horizontal = if (big) 20.dp else 16.dp, vertical = if (big) 18.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).let { if (onSpent != null) it.clickable(onClick = onSpent) else it }) {
                 Text("Spent this week", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
                 Text(Money.format(n.spentMinor, currency), style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
-                if (big) {
-                    Text(
-                        if (n.extrasMinor > 0) "Groceries ${Money.format(n.groceriesMinor, currency)} · Extras ${Money.format(n.extrasMinor, currency)}" else "Groceries · tap to see",
-                        style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Items used", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
                 Text("${n.usedCount}", style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
-                if (big) {
-                    Text(
-                        if (n.quickLogs > 0) "${n.itemsUsed} from pantry · ${n.quickLogs} quick log${if (n.quickLogs == 1) "" else "s"}" else "this week",
-                        style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
         }
+        if (big) {
+            Text(
+                "Groceries ${Money.format(n.groceriesMinor, currency)} · Quick logs ${Money.format(n.extrasMinor, currency)}\n" +
+                    "${n.itemsUsed} item${if (n.itemsUsed == 1) "" else "s"} from your pantry · ${n.quickLogs} quick log${if (n.quickLogs == 1) "" else "s"}",
+                style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer,
+            )
+        }
+      }
     }
 }
 
@@ -170,6 +171,8 @@ fun LogDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var said by rememberSaveable { mutableStateOf(heard) }
     var kind by rememberSaveable { mutableStateOf(LogKind.QUICK) }
     var itemId by rememberSaveable { mutableStateOf(0L) }
@@ -190,6 +193,8 @@ fun LogDialog(
     }
 
     fun fill(text: String) {
+        // Put the keyboard away so Log it is in view.
+        focus.clearFocus(); keyboard?.hide()
         val h = Voice.parse(text, state.items.map { VoiceItem(it.id, it.name, it.unitValue()) }) ?: return
         when (h) {
             is Heard.Use -> {
@@ -210,7 +215,11 @@ fun LogDialog(
             }
         }
     }
-    LaunchedEffect(heard) { if (heard.isNotBlank()) { said = heard; fill(heard) } }
+    LaunchedEffect(heard) {
+        if (heard.isNotBlank()) { said = heard; fill(heard) }
+        kotlinx.coroutines.delay(250)
+        if (heard.isNotBlank()) { focus.clearFocus(); keyboard?.hide() }
+    }
 
     val priceMinor = price.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
     val priceBad = price.isNotBlank() && priceMinor == null
@@ -232,7 +241,7 @@ fun LogDialog(
                     value = said,
                     onValueChange = { said = it.take(120) },
                     placeholder = { Text("Say or type: ate 2 eggs") },
-                    trailingIcon = { IconButton(onClick = onMic) { Text("🎤") } },
+                    trailingIcon = { IconButton(onClick = onMic) { Text("🎤", modifier = Modifier.semantics { contentDescription = "Say it" }) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { fill(said) }),
@@ -248,15 +257,10 @@ fun LogDialog(
                     if (said.isNotBlank()) TextButton(onClick = { fill(said) }) { Text("Fill in") }
                 }
                 HorizontalDivider()
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LogKind.entries.forEach { k -> FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k.label, maxLines = 1) }) }
-                }
+                ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
                 if (kind == LogKind.QUICK) {
                     Text("For food that isn't in your pantry: a meal outside, a snack. It's never added as an item.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        QuickTag.entries.forEach { t -> FilterChip(selected = tag == t, onClick = { tag = t }, label = { Text(t.emoji) }) }
-                    }
-                    Text(tag.label, style = MaterialTheme.typography.labelLarge)
+                    TagChips(tag) { tag = it }
                     OutlinedTextField(value = note, onValueChange = { note = it.take(60) }, label = { Text("What was it? (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     NumberField(price, { price = it }, "Cost (optional)", isError = priceBad, error = "Type a price like 6.50", placeholder = "0.00")
                 } else {
@@ -328,10 +332,7 @@ fun EditQuickLogDialog(log: QuickLog, currency: String, onDismiss: () -> Unit, o
         title = { Text("Quick log") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    QuickTag.entries.forEach { t -> FilterChip(selected = tag == t, onClick = { tag = t }, label = { Text(t.emoji) }) }
-                }
-                Text(tag.label, style = MaterialTheme.typography.labelLarge)
+                TagChips(tag) { tag = it }
                 OutlinedTextField(value = note, onValueChange = { note = it.take(60) }, label = { Text("What was it?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 NumberField(price, { price = it }, "Cost ($currency)", isError = bad, error = "Type a price like 6.50")
             }
@@ -344,6 +345,18 @@ fun EditQuickLogDialog(log: QuickLog, currency: String, onDismiss: () -> Unit, o
             }
         },
     )
+}
+
+/** The four kinds of quick log, two per row so the names fit. */
+@Composable
+private fun TagChips(selected: QuickTag, onSelect: (QuickTag) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        QuickTag.entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { t -> FilterChip(selected = selected == t, onClick = { onSelect(t) }, label = { Text("${t.emoji} ${t.label}", maxLines = 1) }, modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 /** One quick log as a row on Weekly. */

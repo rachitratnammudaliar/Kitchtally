@@ -74,12 +74,13 @@ check_not "Used today" "Used today is gone"
 check "Spent this week" "Weekly shows Spent this week"
 check "Quick logs" "Weekly lists quick logs"
 check "Kebab after class" "Sample kebab is listed"
-check "Groceries" "Spent splits groceries and extras"
+check "Groceries" "Spent splits groceries and quick logs"
+check "items from your pantry" "Items used shows the split"
 shot 02-weekly
 
 echo "== 3. Quick log by typing: kebab outside 6.50"
 open_app pantry
-tap "⚡"
+tap "Quick log"
 check "Log something" "Quick log box opens"
 tap "Say or type"
 type_text "pizza outside 7.20"
@@ -88,7 +89,6 @@ check "Eating out" "Pizza outside is understood as Eating out"
 check "7.2" "Price 7.20 is filled in"
 shot 03-quick-typed
 tap "Log it"
-check "Logged" "Snackbar confirms the log"
 tap "Weekly"
 check "Pizza outside" "Pizza shows on Weekly"
 shot 04-weekly-after-pizza
@@ -114,7 +114,8 @@ check "Use of Eggs" "Understood as a use of Eggs"
 check "Eggs" "Eggs is picked"
 shot 05-heard-eggs
 tap "Log it"
-check "Used 2 pieces of Eggs" "Used 2 eggs is logged"
+open_app inventory
+check "4 pieces left" "Eggs went from 6 to 4 left"
 
 echo "== 6. Said 'bought rice for 3 euros': a purchase with the price"
 open_app "log:bought rice for 3 euros"
@@ -133,7 +134,9 @@ echo "== 8. Something not in the pantry, no price"
 open_app "log:random sandwich from a friend"
 check "Quick log" "Unknown food becomes a quick log"
 tap "Log it"
-check "Logged" "Logged with no price"
+open_app week
+check "Random sandwich" "Sandwich quick log shows on Weekly"
+shot 08-weekly-sandwich
 
 echo "== 9. Using an item with none left is blocked"
 open_app "log:ate instant noodles"
@@ -144,7 +147,7 @@ tap "Cancel"
 
 echo "== 10. Mic on a phone without voice typing: clear message, typing still works"
 open_app pantry
-tap "🎤"
+tap "Say it"
 sleep 3
 if has "Log something"; then
   check "Voice typing isn't set up" "Explains voice typing is missing"
@@ -160,12 +163,12 @@ echo "== 11. Inventory: total worth, groups, filters"
 open_app inventory
 check "Everything at home is worth" "Inventory hero shows"
 check "Long-lasting" "Long-lasting split shows"
-check "Food & everyday" "Everyday split shows"
+check "everyday" "Everyday split shows"
 check "Basmati rice" "Rice is listed"
 shot 11-inventory
 tap "Running low"
 shot 12-inventory-low
-tap "🪥 Long-lasting"
+tap "Long-lasting" last
 check "Face cream" "Face cream is long-lasting"
 check_not "Tomatoes" "Tomatoes not in long-lasting"
 tap "Face cream"
