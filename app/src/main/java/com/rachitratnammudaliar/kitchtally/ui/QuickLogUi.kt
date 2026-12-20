@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -153,7 +154,7 @@ fun rememberVoiceInput(onHeard: (String) -> Unit, onUnavailable: () -> Unit): ()
 
 /* ============================ Log dialog ============================ */
 
-private enum class LogKind(val label: String) { QUICK("⚡ Quick log"), USE("➖ Used"), BUY("🛒 Bought") }
+private enum class LogKind(val label: String) { QUICK("⚡ Quick"), USE("➖ Used"), BUY("🛒 Bought") }
 
 /**
  * One place to log anything by voice or by typing: a quick log (food that isn't an item), a use or a purchase.
@@ -171,8 +172,8 @@ fun LogDialog(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
+    // The dialog has its own window, so its keyboard is put away from inside it (set below).
+    val hideKeyboard = remember { mutableStateOf<() -> Unit>({}) }
     var said by rememberSaveable { mutableStateOf(heard) }
     var kind by rememberSaveable { mutableStateOf(LogKind.QUICK) }
     var itemId by rememberSaveable { mutableStateOf(0L) }
@@ -194,7 +195,7 @@ fun LogDialog(
 
     fun fill(text: String) {
         // Put the keyboard away so Log it is in view.
-        focus.clearFocus(); keyboard?.hide()
+        hideKeyboard.value()
         val h = Voice.parse(text, state.items.map { VoiceItem(it.id, it.name, it.unitValue()) }) ?: return
         when (h) {
             is Heard.Use -> {
@@ -218,7 +219,7 @@ fun LogDialog(
     LaunchedEffect(heard) {
         if (heard.isNotBlank()) { said = heard; fill(heard) }
         kotlinx.coroutines.delay(250)
-        if (heard.isNotBlank()) { focus.clearFocus(); keyboard?.hide() }
+        if (heard.isNotBlank()) hideKeyboard.value()
     }
 
     val priceMinor = price.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
@@ -236,6 +237,9 @@ fun LogDialog(
         onDismissRequest = onDismiss,
         title = { Text("Log something") },
         text = {
+            val focus = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
+            SideEffect { hideKeyboard.value = { focus.clearFocus(); keyboard?.hide() } }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = said,

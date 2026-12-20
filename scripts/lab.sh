@@ -88,6 +88,7 @@ tap "Fill in"
 check "Eating out" "Pizza outside is understood as Eating out"
 check "7.2" "Price 7.20 is filled in"
 shot 03-quick-typed
+check "Log it" "Keyboard is out of the way of Log it"
 tap "Log it"
 tap "Weekly"
 check "Pizza outside" "Pizza shows on Weekly"
@@ -114,8 +115,8 @@ check "Use of Eggs" "Understood as a use of Eggs"
 check "Eggs" "Eggs is picked"
 shot 05-heard-eggs
 tap "Log it"
-open_app inventory
-check "4 pieces left" "Eggs went from 6 to 4 left"
+open_app week
+check "Used 6 pieces" "Eggs used this week went from 4 to 6"
 
 echo "== 6. Said 'bought rice for 3 euros': a purchase with the price"
 open_app "log:bought rice for 3 euros"
