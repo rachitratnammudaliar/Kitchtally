@@ -2,6 +2,7 @@ package com.rachitratnammudaliar.kitchtally.backup
 
 import com.rachitratnammudaliar.kitchtally.data.Event
 import com.rachitratnammudaliar.kitchtally.data.Item
+import com.rachitratnammudaliar.kitchtally.data.QuickLog
 import com.rachitratnammudaliar.kitchtally.data.Recipe
 import com.rachitratnammudaliar.kitchtally.data.ShoppingNote
 import com.rachitratnammudaliar.kitchtally.domain.Categories
@@ -24,11 +25,12 @@ object Backup {
     private const val FORMAT = "kitchtally-backup"
     private const val VERSION = 6
 
-    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap())
+    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap(), val quickLogs: List<QuickLog> = emptyList())
 
     fun encode(
         items: List<Item>, events: List<Event>, notes: List<ShoppingNote> = emptyList(), recipes: List<Recipe> = emptyList(),
         dishes: List<Dish> = emptyList(), meals: List<PlannedMeal> = emptyList(), weekPlan: Map<Long, List<Long>> = emptyMap(),
+        quickLogs: List<QuickLog> = emptyList(),
     ): String {
         val itemsJson = JSONArray()
         items.forEach { i ->
@@ -94,6 +96,10 @@ object Backup {
             }))
             .put("meals", JSONArray(meals.map { m -> JSONObject().put("dish", m.dishId).put("day", m.day).put("until", m.until) }))
             .put("weekPlan", WeekPlan.encode(weekPlan))
+            .put("quickLogs", JSONArray(quickLogs.map { q ->
+                JSONObject().put("epochDay", q.epochDay).put("amountMinor", q.amountMinor ?: JSONObject.NULL)
+                    .put("tag", q.tag).put("note", q.note).put("createdAt", q.createdAt)
+            }))
             .toString(2)
     }
 
@@ -211,6 +217,19 @@ object Backup {
             val o = mealsJson.optJSONObject(i) ?: continue
             meals += PlannedMeal(o.optLong("dish"), o.optLong("day"), o.optLong("until"))
         }
-        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")))
+        val quickLogs = mutableListOf<QuickLog>()
+        val quickJson = root.optJSONArray("quickLogs") ?: JSONArray()
+        for (i in 0 until quickJson.length()) {
+            val o = quickJson.optJSONObject(i) ?: continue
+            if (!o.has("epochDay")) continue
+            quickLogs += QuickLog(
+                epochDay = o.optLong("epochDay"),
+                amountMinor = if (o.isNull("amountMinor")) null else o.optLong("amountMinor", -1).takeIf { it >= 0 },
+                tag = com.rachitratnammudaliar.kitchtally.domain.QuickTag.fromName(o.optString("tag")).name,
+                note = o.optString("note").take(80),
+                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+            )
+        }
+        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")), quickLogs)
     }
 }

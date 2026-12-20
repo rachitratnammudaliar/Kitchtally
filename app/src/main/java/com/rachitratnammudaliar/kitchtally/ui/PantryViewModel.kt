@@ -18,6 +18,10 @@ import com.rachitratnammudaliar.kitchtally.data.lineList
 import com.rachitratnammudaliar.kitchtally.domain.RecipeLine
 import com.rachitratnammudaliar.kitchtally.domain.Recipes
 import com.rachitratnammudaliar.kitchtally.data.Prefs
+import com.rachitratnammudaliar.kitchtally.data.QuickLog
+import com.rachitratnammudaliar.kitchtally.data.toExtra
+import com.rachitratnammudaliar.kitchtally.domain.Extra
+import com.rachitratnammudaliar.kitchtally.domain.QuickTag
 import com.rachitratnammudaliar.kitchtally.data.ShoppingNote
 import com.rachitratnammudaliar.kitchtally.data.unitValue
 import com.rachitratnammudaliar.kitchtally.data.toEntry
@@ -69,7 +73,10 @@ data class PantryState(
     val weekFresh: java.time.LocalDate? = null,
     /** The moment "Start new week" was tapped, or 0: uses logged earlier that same day are left out of the new week. */
     val weekCutoffMs: Long = 0,
+    /** Food that isn't a pantry item, newest first. */
+    val quickLogs: List<QuickLog> = emptyList(),
 ) {
+    val extras: List<Extra> = quickLogs.map { it.toExtra() }
     private val cutoffDay: java.time.LocalDate? = weekCutoffMs.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
     val eventsByItem: Map<Long, List<Event>> = events.groupBy { it.itemId }
     val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) ->
@@ -323,10 +330,11 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     }
     private val _cutoffMs = MutableStateFlow(effectiveCutoff())
 
-    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), dao.observeNotes(), dao.observeRecipes(), combine(_cookingOn, _stockGoals, _cutoffMs) { c, s, m -> Triple(c, s, m) }) { items, events, notes, recipes, flags ->
+    val state: StateFlow<PantryState?> = combine(dao.observeItems(), dao.observeEvents(), combine(dao.observeNotes(), dao.observeQuickLogs()) { n, q -> n to q }, dao.observeRecipes(), combine(_cookingOn, _stockGoals, _cutoffMs) { c, s, m -> Triple(c, s, m) }) { items, events, notesAndLogs, recipes, flags ->
         // With cooking off, recipes are hidden everywhere (the data stays safe).
         val (cooking, goals, cutoff) = flags
-        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals, java.time.LocalDate.ofEpochDay(prefs.weekFreshFrom), cutoff)
+        val (notes, logs) = notesAndLogs
+        PantryState(items, events, notes, if (cooking) recipes else emptyList(), goals, java.time.LocalDate.ofEpochDay(prefs.weekFreshFrom), cutoff, logs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -778,6 +786,52 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves a quick log (food that isn't a pantry item) for [day]. */
+    fun addQuickLog(amountMinor: Long?, tag: QuickTag, note: String, day: LocalDate = LocalDate.now(), onDone: (message: String, undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            val clean = note.trim().take(60)
+            val id = dao.insert(QuickLog(epochDay = day.toEpochDay(), amountMinor = amountMinor, tag = tag.name, note = clean))
+            onDone("Logged ${clean.ifBlank { tag.label }}") { viewModelScope.launch { dao.deleteQuickLog(id) } }
+        }
+    }
+
+    fun updateQuickLog(log: QuickLog) {
+        viewModelScope.launch { dao.update(log.copy(note = log.note.trim().take(60))) }
+    }
+
+    fun deleteQuickLog(log: QuickLog, onDone: (undo: () -> Unit) -> Unit) {
+        viewModelScope.launch {
+            dao.deleteQuickLog(log.id)
+            onDone { viewModelScope.launch { dao.insert(log.copy(id = 0)) } }
+        }
+    }
+
+    /** Logs what was heard or typed: a use of [amount] (one tap's worth when null). */
+    fun useAmount(state: PantryState, item: Item, amount: Double?, shared: Boolean, onDone: (message: String, undo: () -> Unit) -> Unit) {
+        if (amount == null) {
+            use(item, shared) { id, q -> onDone("${if (shared) "Shared" else "Used"} ${item.unitValue().label(q)} of ${item.name}") { undo(id) } }
+        } else {
+            adjust(state, item, if (shared) Adjust.SHARED else Adjust.USED, amount) { m, u -> onDone("$m of ${item.name}", u) }
+        }
+    }
+
+    /** Logs a purchase that was heard or typed. No amount = the usual amount; no price = the usual price for that amount. */
+    fun buyHeard(state: PantryState, item: Item, amount: Double?, priceMinor: Long?, onDone: (message: String, undo: () -> Unit) -> Unit) {
+        val entries = state.entries(item.id)
+        val q = amount?.takeIf { it > 0 } ?: Pantry.buyAmount(item.unitValue(), entries, item.packSize)
+        val price = priceMinor ?: Pantry.priceFor(entries, q)
+        val shop = Pantry.lastPriced(entries)?.shop?.takeIf { it.isNotBlank() } ?: Pantry.lastBought(entries)?.shop ?: ""
+        viewModelScope.launch {
+            tapLock.withLock {
+                val id = dao.insert(
+                    Event(itemId = item.id, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = q, priceMinor = price, shop = shop, countsFromDay = buyCountsFrom()),
+                )
+                dao.clearRefill(item.id)
+                onDone("Bought ${item.unitValue().label(q)} of ${item.name}") { undoBuy(QuickBuy(id, q, item.id, item.refillNeeded, item.hiddenFromList)) }
+            }
+        }
+    }
+
     fun undoBuy(buy: QuickBuy) {
         viewModelScope.launch {
             dao.deleteEvent(buy.eventId)
@@ -869,7 +923,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
         val items = dao.items()
-        val text = Backup.encode(items, dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value)
+        val text = Backup.encode(items, dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs())
         getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
             ?: throw IllegalStateException("Couldn't write the file")
         prefs.lastBackupDay = LocalDate.now().toEpochDay()
@@ -888,6 +942,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
                 newIds[item.id] = dao.insertItemWithEvents(item.copy(id = 0), events)
             }
             contents.notes.forEach { dao.insert(it.copy(id = 0)) }
+            contents.quickLogs.forEach { dao.insert(it.copy(id = 0)) }
             contents.recipes.forEach { r ->
                 val lines = r.lineList().mapNotNull { l -> newIds[l.itemId]?.let { l.copy(itemId = it) } }
                 dao.insert(r.copy(id = 0, lines = encodeLines(lines)))
@@ -978,6 +1033,8 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
             fun line(name: String, needed: Boolean, amount: Double) = byName[name]?.let { RecipeLine(it.id, needed, amount) }
             dao.insert(Recipe(name = "Spaghetti with tomatoes", lines = encodeLines(listOfNotNull(line("Spaghetti", true, 0.25), line("Tomatoes", true, 2.0), line("Red onion", false, 1.0)))))
             dao.insert(Recipe(name = "Chicken rice", lines = encodeLines(listOfNotNull(line("Chicken", true, 0.5), line("Basmati rice", true, 0.3), line("Face cream", false, 0.0))), plannedDay = Recipes.ANY_DAY))
+            dao.insert(QuickLog(epochDay = t.toEpochDay(), amountMinor = 650, tag = QuickTag.EATING_OUT.name, note = "Kebab after class"))
+            dao.insert(QuickLog(epochDay = t.minusDays(1).toEpochDay(), amountMinor = 180, tag = QuickTag.SNACK.name, note = "Chocolate bar"))
             dao.insert(ShoppingNote(text = "Birthday candles"))
             dao.insert(ShoppingNote(text = "Aluminium foil"))
         }
