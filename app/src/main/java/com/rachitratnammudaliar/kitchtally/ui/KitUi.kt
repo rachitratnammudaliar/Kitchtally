@@ -156,6 +156,8 @@ fun AddManyDialog(vm: PantryViewModel, kits: List<String>, snackbar: SnackbarHos
                 Text("Type", style = MaterialTheme.typography.labelLarge)
                 val cats = listOf("Health", "Personal care", "Household", "Spices", "Stock", "Other")
                 ChipRow(cats, category, { it }, { category = it })
+                NumberField(value, { value = it }, "Whole kit is worth (optional)", isError = valueBad, error = "Type a price like 24.60", placeholder = "one value for the whole kit")
+                Hint("Not counted as spending: it's what you already have.")
                 OutlinedTextField(
                     value = text, onValueChange = { text = it.take(6000) },
                     label = { Text("Paste your list, one per line") },
@@ -166,8 +168,6 @@ fun AddManyDialog(vm: PantryViewModel, kits: List<String>, snackbar: SnackbarHos
                 if (lines.isNotEmpty()) {
                     Text("${lines.size} thing${if (lines.size == 1) "" else "s"}: " + lines.take(6).joinToString(" · ") { "${it.name} ${it.unit.label(it.amount)}" } + if (lines.size > 6) " …" else "", style = MaterialTheme.typography.bodySmall)
                 }
-                NumberField(value, { value = it }, "Whole kit is worth (optional)", isError = valueBad, error = "Type a price like 24.60", placeholder = "one value for the whole kit")
-                Hint("Not counted as spending: it's what you already have.")
             }
         },
         confirmButton = {},

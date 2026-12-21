@@ -512,13 +512,13 @@ shot 43-eggs-free
 echo "== 28. To buy: typing finds your saved items (with their pictures)"
 open_app shopping
 tap "Add something to buy"
-type_text "Basm"
-check "Basmati rice" "Saved item suggested"
+type_text "Ketch"
+check "Ketchup" "Saved item suggested"
 check "as a note" "Can still add as a note"
 shot 44-tobuy-suggest
-tap "Basmati rice" last
+tap "Ketchup" last
 check_not "as a note" "Suggestions close after adding"
-check_scroll "Basmati rice" "Basmati rice is on the list"
+check_scroll "Ketchup" "Ketchup is on the list"
 
 echo "== 29. Thrown away has its own section"
 open_app "log:the milk expired"
@@ -543,13 +543,13 @@ tap "Cancel"
 echo "== 30. Medicine kit: paste a whole list, one value for the kit"
 open_app addmany
 check "Add many" "Add many opens"
+tap "Whole kit is worth"
+type_text "24.60"
 tap "Paste your list"
 type_text "Paracetamol, 20 tablets"; adb shell input keyevent 66
 type_text "Ibuprofen, 10 tablets, 03/2027"; adb shell input keyevent 66
 type_text "Plasters, 1 box"
 check "3 things" "Three lines understood"
-tap "Whole kit is worth"
-type_text "24.60"
 shot 50-add-many
 tap "Add all"
 sleep 2
