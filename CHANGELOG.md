@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.1
+
+- Inventory by type: your own categories now land in the right group. "Health And Fitness" (Creatine) counted as Food; it's now Medical. Vitamins and supplements count as Medical too
+
 ## 1.30.0
 
 Android first; iPhone follows.

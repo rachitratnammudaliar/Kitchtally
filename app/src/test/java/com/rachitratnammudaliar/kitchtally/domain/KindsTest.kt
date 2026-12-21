@@ -12,5 +12,9 @@ class KindsTest {
         assertEquals(Kinds.HOUSEHOLD, Kinds.of("Household"))
         assertEquals(Kinds.CARE, Kinds.of("personal care"))
         assertEquals(Kinds.OTHER, Kinds.of("Other"))
+        assertEquals(Kinds.MEDICAL, Kinds.of("Health And Fitness"))
+        assertEquals(Kinds.MEDICAL, Kinds.of("Vitamins"))
+        assertEquals(Kinds.FOOD, Kinds.of("Sauces & spreads"))
+        assertEquals(Kinds.FOOD, Kinds.of("Meat & protein"))
     }
 }
