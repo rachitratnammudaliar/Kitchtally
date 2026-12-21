@@ -74,7 +74,7 @@ fun ItemTile(item: Item, left: Double, status: StockStatus, expiringSoon: Boolea
 
 /** The ⋮ next to search: the three views of the pantry. */
 @Composable
-fun PantryViewMenu(labels: List<String>, counts: List<Int>, current: Int, onPick: (Int) -> Unit) {
+fun PantryViewMenu(labels: List<String>, counts: List<Int>, current: Int, onAddMany: () -> Unit = {}, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Text("⋮", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { contentDescription = "Show" }) }
@@ -86,6 +86,8 @@ fun PantryViewMenu(labels: List<String>, counts: List<Int>, current: Int, onPick
                     onClick = { open = false; onPick(i) },
                 )
             }
+            androidx.compose.material3.HorizontalDivider()
+            DropdownMenuItem(text = { Text("💊 Add many (a kit)") }, onClick = { open = false; onAddMany() })
         }
     }
 }

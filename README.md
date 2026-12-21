@@ -91,6 +91,11 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - **⚡ Quick log** for food that isn't in your pantry, like a meal outside or a snack: Eating out, Snack, Treat or Other, with what it was and what it cost (both optional). It counts in your week but never becomes an item
 - **🎤 Say it:** "ate 2 eggs", "bought rice for 3 euros", "kebab outside 6.50". The boxes fill in and you check them before anything is saved. It uses the phone's own voice typing, so it's free with no AI account, and you can type the sentence instead. Kitchtally itself never goes online
 
+**Kits, order and brands**
+- **Add many:** paste a whole list (a medicine kit) and it becomes one kit tile with one value for Inventory
+- Hold any tile to move it to the front or end, or hide it from Pantry
+- Brands inside an item, each with its own count and price; the app asks which one you used
+
 **Weekly** (seven days from the day you choose, Monday by default)
 - **Two numbers on top**, also on Pantry: Spent this week (groceries plus quick logs; tap to see every purchase) and Items used
 - Your quick logs, with Edit and Delete

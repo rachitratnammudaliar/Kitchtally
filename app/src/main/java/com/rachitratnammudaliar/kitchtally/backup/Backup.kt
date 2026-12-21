@@ -26,13 +26,14 @@ object Backup {
     private const val FORMAT = "kitchtally-backup"
     private const val VERSION = 6
 
-    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap(), val quickLogs: List<QuickLog> = emptyList(), val barcodes: List<Barcode> = emptyList())
+    data class Contents(val items: List<Item>, val events: List<Event>, val notes: List<ShoppingNote> = emptyList(), val recipes: List<Recipe> = emptyList(), val dishes: List<Dish> = emptyList(), val meals: List<PlannedMeal> = emptyList(), val weekPlan: Map<Long, List<Long>> = emptyMap(), val quickLogs: List<QuickLog> = emptyList(), val barcodes: List<Barcode> = emptyList(), val kitValues: Map<String, Long> = emptyMap())
 
     fun encode(
         items: List<Item>, events: List<Event>, notes: List<ShoppingNote> = emptyList(), recipes: List<Recipe> = emptyList(),
         dishes: List<Dish> = emptyList(), meals: List<PlannedMeal> = emptyList(), weekPlan: Map<Long, List<Long>> = emptyMap(),
         quickLogs: List<QuickLog> = emptyList(),
         barcodes: List<Barcode> = emptyList(),
+        kitValues: Map<String, Long> = emptyMap(),
     ): String {
         val itemsJson = JSONArray()
         items.forEach { i ->
@@ -59,7 +60,10 @@ object Backup {
                     .put("unsure", i.unsure)
                     .put("countMeals", i.countMeals)
                     .put("mealsPerUnit", i.mealsPerUnit)
-                    .put("lowInMeals", i.lowInMeals),
+                    .put("lowInMeals", i.lowInMeals)
+                    .put("groupName", i.groupName)
+                    .put("homeOrder", i.homeOrder)
+                    .put("hiddenHome", i.hiddenHome),
             )
         }
         val ids = items.map { it.id }.toSet()
@@ -80,7 +84,8 @@ object Backup {
                     .put("onSale", e.onSale)
                     .put("free", e.free)
                     .put("valueMinor", e.valueMinor ?: JSONObject.NULL)
-                    .put("expiryDay", e.expiryDay),
+                    .put("expiryDay", e.expiryDay)
+                    .put("brand", e.brand),
             )
         }
         val notesJson = JSONArray()
@@ -105,6 +110,7 @@ object Backup {
                 JSONObject().put("epochDay", q.epochDay).put("amountMinor", q.amountMinor ?: JSONObject.NULL)
                     .put("tag", q.tag).put("note", q.note).put("createdAt", q.createdAt)
             }))
+            .put("kitValues", JSONObject().also { o -> kitValues.forEach { (k, v) -> o.put(k, v) } })
             .put("barcodes", JSONArray(barcodes.map { JSONObject().put("code", it.code).put("itemId", it.itemId) }))
             .toString(2)
     }
@@ -153,6 +159,9 @@ object Backup {
                 countMeals = o.optBoolean("countMeals", false),
                 mealsPerUnit = o.optDouble("mealsPerUnit", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it.coerceAtMost(10_000.0) },
                 lowInMeals = o.optBoolean("lowInMeals", false),
+                groupName = o.optString("groupName").trim().take(30),
+                homeOrder = o.optInt("homeOrder", 0),
+                hiddenHome = o.optBoolean("hiddenHome", false),
             )
         }
         val refs = items.map { it.id }.toSet()
@@ -178,6 +187,7 @@ object Backup {
                 craving = type == EventType.BOUGHT && o.optBoolean("craving", false),
                 onSale = type == EventType.BOUGHT && o.optBoolean("onSale", false),
                 free = type == EventType.BOUGHT && o.optBoolean("free", false),
+                brand = o.optString("brand").trim().take(30),
                 valueMinor = if (type == EventType.BOUGHT && o.optBoolean("free", false) && o.has("valueMinor") && !o.isNull("valueMinor")) o.optLong("valueMinor").takeIf { it >= 0 } else null,
                 expiryDay = if (type == EventType.BOUGHT) o.optLong("expiryDay", 0L).coerceAtLeast(0L) else 0L,
                 countsFromDay = if (type == EventType.BOUGHT && o.has("countsFromDay") && !o.isNull("countsFromDay")) o.optLong("countsFromDay") else null,
@@ -246,6 +256,8 @@ object Backup {
             val read = com.rachitratnammudaliar.kitchtally.domain.Barcodes.read(o.optString("code"))
             if (read is com.rachitratnammudaliar.kitchtally.domain.Barcodes.Read.Product && o.has("itemId")) barcodes += Barcode(read.code, o.optLong("itemId"))
         }
-        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")), quickLogs, barcodes)
+        val kits = mutableMapOf<String, Long>()
+        root.optJSONObject("kitValues")?.let { o -> o.keys().forEach { k -> o.optLong(k, -1).takeIf { it >= 0 }?.let { kits[k.take(30)] = it } } }
+        return Contents(items, events, notes, recipes, dishes, meals, WeekPlan.decode(root.optString("weekPlan")), quickLogs, barcodes, kits)
     }
 }

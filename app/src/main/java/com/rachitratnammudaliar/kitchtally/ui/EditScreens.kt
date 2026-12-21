@@ -505,6 +505,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
     var craving by rememberSaveable { mutableStateOf(false) }
     var onSale by rememberSaveable { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
+    var brand by rememberSaveable { mutableStateOf("") }
     var expiryDay by rememberSaveable { mutableStateOf(0L) }
     var mealsText by rememberSaveable { mutableStateOf("") }
     var showErrors by rememberSaveable { mutableStateOf(false) }
@@ -518,6 +519,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
             nextWeek = existing.countsFromDay != null
             priceText = (if (existing.free) existing.valueMinor else existing.priceMinor)?.let { Money.minorToInput(it) } ?: ""
             free = existing.free
+            brand = existing.brand
             shop = existing.shop
             receipt = existing.receiptFile
             originalReceipt = existing.receiptFile
@@ -582,6 +584,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
                 priceMinor = if (free) null else total,
                 free = free,
                 valueMinor = if (free) total else null,
+                brand = brand.trim().take(30),
                 shop = shop.trim(),
                 receiptFile = receipt,
                 note = note.trim(),
@@ -723,6 +726,7 @@ fun PurchaseScreen(vm: PantryViewModel, state: PantryState?, itemId: Long, event
                 }) { Text(if (expiryDay > 0) "Best before ${LocalDate.ofEpochDay(expiryDay)}" else "Pick a date") }
                 if (expiryDay > 0) TextButton(onClick = { expiryDay = 0L }) { Text("Clear") }
             }
+            OutlinedTextField(value = brand, onValueChange = { brand = it.take(30) }, label = { Text("Brand or type (optional)") }, placeholder = { Text("e.g. Maggi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SwitchRow("🎁 Got for free", "A gift or left by friends. Nothing spent; the price above is just what it's worth, for Inventory.", free) { free = it }
             SwitchRow("On sale", "A deal price. It isn't used as the usual price for this item.", onSale) { onSale = it }
             SwitchRow("Bought on a craving", "Not needed, just wanted it. Counted as money wasted on Weekly.", craving) { craving = it }

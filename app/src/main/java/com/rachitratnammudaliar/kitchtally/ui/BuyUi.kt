@@ -137,6 +137,7 @@ fun BuyDialog(
     var onSale by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf("") }
     var free by rememberSaveable { mutableStateOf(freeMode) }
+    var brand by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(presetItemId) { if (presetItemId != 0L) itemId = presetItemId }
     val item = state.item(itemId)
     val entries = item?.let { state.entries(it.id) }.orEmpty()
@@ -157,6 +158,8 @@ fun BuyDialog(
         title = { Text(if (newCode != null && item == null) "New barcode: which item is it?" else if (forTrip) "Add to the trip" else if (free) "Got something for free" else "Bought something") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // The dialog has its own window: put its keyboard away when a box is ticked, so Log purchase shows.
+                val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                 if (newCode != null && item == null) Hint("Pick it once and next time scanning this code opens it straight away.")
                 if (item == null) {
                     if (creating.isNotEmpty()) {
@@ -215,8 +218,8 @@ fun BuyDialog(
                         placeholder = usualAmount?.let { "usual: ${u.label(it)}" } ?: "",
                     )
                     if (!forTrip) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { free = !free }) {
-                            Checkbox(checked = free, onCheckedChange = { free = it })
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { kb?.hide(); free = !free }) {
+                            Checkbox(checked = free, onCheckedChange = { kb?.hide(); free = it })
                             Column {
                                 Text("🎁 Got for free")
                                 Text("A gift or left by friends. Nothing spent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -236,8 +239,8 @@ fun BuyDialog(
                             isError = priceBad, error = "Type a price like 2.89",
                             placeholder = usualPrice?.let { "last price: ${Money.minorToInput(it)}" } ?: "0.00",
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onSale = !onSale }) {
-                            Checkbox(checked = onSale, onCheckedChange = { onSale = it })
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { kb?.hide(); onSale = !onSale }) {
+                            Checkbox(checked = onSale, onCheckedChange = { kb?.hide(); onSale = it })
                             Column {
                                 Text("🏷️ On sale")
                                 Text("A deal price, not used as the usual price", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -247,6 +250,17 @@ fun BuyDialog(
                             Text("Shop", style = MaterialTheme.typography.labelLarge)
                             ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shopNow, ignoreCase = true) }, { it }, { shop = if (it.equals(shopNow, ignoreCase = true)) "" else it })
                         }
+                    }
+                    if (!forTrip) {
+                        // Brand or type (Maggi, Yippee): each keeps its own count and price on the item page.
+                        val brands = com.rachitratnammudaliar.kitchtally.domain.Brands.names(entries)
+                        if (brands.isNotEmpty()) ChipRow(brands, brands.firstOrNull { it.equals(brand, ignoreCase = true) }, { it }, { kb?.hide(); brand = if (brand.equals(it, ignoreCase = true)) "" else it })
+                        OutlinedTextField(
+                            value = brand, onValueChange = { brand = it.take(30) }, label = { Text("Brand or type (optional)") }, placeholder = { Text("e.g. Maggi") }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { kb?.hide() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -259,7 +273,7 @@ fun BuyDialog(
                 if (forTrip) {
                     onTripLine(TripLine(chosen.id, q, if (free) priceMinor else priceMinor ?: usualPrice, onSale && !free))
                 } else {
-                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null, brand = brand) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                 }
             }) { Text(if (forTrip) "Add" else if (free) "Log it" else "Log purchase") }
         },

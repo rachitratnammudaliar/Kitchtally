@@ -40,7 +40,7 @@ class MigrationTest {
             db.version = 1
         }
 
-        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build()
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build()
         try {
             runBlocking {
                 val dao = room.pantry()
@@ -79,6 +79,12 @@ class MigrationTest {
                 val gift = dao.events().single { it.free }
                 assertEquals(240L, gift.valueMinor)
                 assertEquals(null, gift.priceMinor)
+                // Version 14: kits, order, brands start empty; they can be set.
+                assertTrue(dao.items().all { it.groupName.isEmpty() && it.homeOrder == 0 && !it.hiddenHome })
+                dao.update(anyItem.copy(groupName = "Medicine kit", homeOrder = -1, hiddenHome = true))
+                assertEquals("Medicine kit", dao.item(anyItem.id)?.groupName)
+                dao.insert(Event(itemId = anyItem.id, type = "BOUGHT", epochDay = 20004, quantity = 1.0, brand = "Maggi"))
+                assertEquals("Maggi", dao.events().single { it.brand.isNotEmpty() }.brand)
             }
         } finally {
             room.close()

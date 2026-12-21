@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.30.0
+
+Android first; iPhone follows.
+
+- **Kits (Medicine kit and others):** ⋮ › Add many. Paste your whole list, one thing per line ("Paracetamol, 20 tablets, 03/2027"); only the name is needed. It becomes one kit tile on Pantry; tap it to see everything inside. Give the whole kit one value and Inventory counts the kit at that value. It's stock you already had, so nothing counts as spent
+- **Your own order:** hold any tile (or a kit) to move it to the front or the end, put it back in its usual place, or hide it from Pantry. Hidden things stay in All items and Inventory. Hold an item to put it in a kit or take it out
+- **Inventory by type:** one total for everything at home, then a total each for Food, Medical, Household and Personal care. Tap a total (or its chip) to see only those things
+- **Brands inside an item:** name the brand or type when you buy (Yippee, Maggi). The item page shows each brand's count and price, asks which one you used, and Inventory values each at its own price
+
 ## 1.29.0
 
 Android first; iPhone follows.

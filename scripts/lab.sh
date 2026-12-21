@@ -93,6 +93,43 @@ PY
 )
   [ -n "$xy" ] && adb shell input tap $xy && sleep 2
 }
+# Holds the first element whose text contains $1 (long press).
+hold() {
+  dump
+  local xy
+  xy=$(python3 - "$1" <<'PY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and want in t.group(1) and b:
+        x1, y1, x2, y2 = map(int, b.groups()); print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+)
+  if [ -z "$xy" ]; then echo "  (could not find \"$1\" to hold)"; return 1; fi
+  adb shell input swipe $xy $xy 900
+  sleep 2
+}
+# The top edge (y) of the first element whose text is exactly $1, or 99999.
+ypos() {
+  dump
+  python3 - "$1" <<'PY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and t.group(1) == want and b:
+        print(b.group(2)); break
+else:
+    print(99999)
+PY
+}
 type_text() { adb shell input text "$(echo "$1" | sed 's/ /%s/g')"; sleep 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 open_app() {
@@ -247,16 +284,16 @@ adb shell pm clear $PKG >/dev/null
 open_app "inventory"
 # Spaghetti: 2 packets bought for 1.58, 1 used, so 1 left = 0.79. Face cream: 12.90 bought, a quarter used = 9.68.
 check "€0.79" "Spaghetti, 1 packet left, is worth 0.79"
-check "€9.68" "Face cream, three quarters left, is worth 9.68"
+check_scroll "€9.68" "Face cream, three quarters left, is worth 9.68"
 open_app "log:ate half a packet of spaghetti"
 tap "Log it"
 open_app "inventory"
-check "€0.40" "After using half a packet, spaghetti drops to 0.40"
+check_scroll "€0.40" "After using half a packet, spaghetti drops to 0.40"
 check_not "€0.79" "The old 0.79 is gone"
 open_app "log:bought 1 spaghetti for 0.79"
 tap "Log it"
 open_app "inventory"
-check "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
+check_scroll "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
 shot 20-inventory-after-changes
 
 echo "== 16. A new item: no stock, no value, until it's bought"
@@ -345,8 +382,8 @@ tap "On sale"
 shot 31-bought-filled
 tap "Log purchase"
 open_app inventory
-check "Instant noodles" "Noodles now in Inventory"
-check "€2.95" "Noodles worth what was paid"
+check_scroll "Instant noodles" "Noodles now in Inventory"
+check_scroll "€2.95" "Noodles worth what was paid"
 open_app "item:16"
 shot 32-noodles-item
 
@@ -361,6 +398,7 @@ sleep 2
 check "Paneer" "Paneer created and picked"
 tap "Price paid"
 type_text "3.49"
+adb shell input keyevent KEYCODE_BACK; sleep 1
 tap "Log purchase"
 open_app inventory
 check_scroll "€3.49" "Paneer worth 3.49"
@@ -474,13 +512,13 @@ shot 43-eggs-free
 echo "== 28. To buy: typing finds your saved items (with their pictures)"
 open_app shopping
 tap "Add something to buy"
-type_text "Sunflo"
-check "Sunflower oil" "Saved item suggested"
+type_text "Ketch"
+check "Ketchup" "Saved item suggested"
 check "as a note" "Can still add as a note"
 shot 44-tobuy-suggest
-tap "Sunflower oil" last
+tap "Ketchup" last
 check_not "as a note" "Suggestions close after adding"
-check_scroll "Sunflower oil" "Sunflower oil is on the list"
+check_scroll "Ketchup" "Ketchup is on the list"
 
 echo "== 29. Thrown away has its own section"
 open_app "log:the milk expired"
@@ -501,6 +539,101 @@ tap "Bread" last
 check "Why?" "Asks why it was thrown"
 shot 46-throw-dialog
 tap "Cancel"
+
+echo "== 30. Medicine kit: paste a whole list, one value for the kit"
+open_app addmany
+check "Add many" "Add many opens"
+tap "Whole kit is worth"
+type_text "24.60"
+tap "Paste your list"
+type_text "Paracetamol, 20 tablets"; adb shell input keyevent 66
+type_text "Ibuprofen, 10 tablets, 03/2027"; adb shell input keyevent 66
+type_text "Plasters, 1 box"
+check "3 things" "Three lines understood"
+shot 50-add-many
+tap "Add all"
+sleep 2
+open_app pantry
+check "Medicine kit" "Kit shows as one tile"
+check "3 of 3 in stock" "Kit tile counts what's inside"
+check_not "Paracetamol" "Kit things aren't separate tiles"
+shot 51-pantry-kit
+tap "Medicine kit"
+check "Whole kit is worth" "Kit page opens"
+check "Paracetamol" "Kit page lists Paracetamol"
+shot 52-kit-page
+open_app inventory
+check "Medical" "Inventory shows a Medical total"
+check "Food" "Inventory shows a Food total"
+check "€24.60" "Medical total is the kit value"
+tap "Medical"
+check_scroll "Medicine kit" "Medical shows the kit"
+check "(kit)" "Kit counted at its own value"
+check "in kit" "Things inside say in kit"
+check_not "Basmati rice" "Medical hides food"
+shot 53-inventory-kit
+open_app week
+check "Spent this week" "Weekly still fine"
+
+echo "== 31. Your own order and hiding"
+open_app pantry
+hold "Face cream"
+check "Move to the front" "Hold menu opens"
+tap "Hide from Pantry"
+sleep 1
+check_not "Face cream" "Hidden from Pantry"
+tap "Show"
+tap "All items"
+sleep 1
+check_scroll "Face cream" "Still in All items"
+open_app pantry
+before=$(ypos "Basmati rice")
+hold "Basmati rice"
+tap "Move to the front"
+sleep 2
+after=$(ypos "Basmati rice")
+CHECKS=$((CHECKS + 1)); if [ "$after" -lt "$before" ]; then echo "PASS  Basmati rice moved to the front ($before -> $after)"; else echo "FAIL  Basmati rice moved to the front ($before -> $after)"; FAILS=$((FAILS + 1)); fi
+shot 54-order
+
+echo "== 32. Brands inside an item"
+open_app shopping
+tap "Bought…"
+tap "Search your items"
+type_text "Instant"
+tap "Instant noodles" last
+tap "How many"
+type_text "5"
+tap "Price paid"
+type_text "2.25"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Brand or type"
+type_text "Yippee"
+adb shell input keyevent 66; sleep 1
+tap "Log purchase"
+tap "Bought…"
+tap "Search your items"
+type_text "Instant"
+tap "Instant noodles" last
+tap "How many"
+type_text "4"
+tap "Price paid"
+type_text "3.60"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Brand or type"
+type_text "Maggi"
+adb shell input keyevent 66; sleep 1
+tap "Log purchase"
+open_app "item:16"
+check "By brand" "Item shows brands"
+check "€0.45 each" "Yippee at 0.45 each"
+check "€0.90 each" "Maggi at 0.90 each"
+shot 55-brands
+tap "− Used"
+check "Which one did you use?" "Asks which brand"
+tap "Maggi"
+sleep 2
+check "3 packets left" "Maggi went down by one"
+shot 56-brand-used
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"

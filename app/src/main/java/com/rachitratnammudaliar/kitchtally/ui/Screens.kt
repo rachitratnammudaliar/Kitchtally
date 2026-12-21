@@ -268,7 +268,12 @@ fun KitchtallyRoot(
     }
     /** Debug screenshots can open the Cook box or an item's adjust box straight away. */
     val openCook = startScreen == "cook"
-    val openAdjust = if (startScreen.startsWith("adjust:")) startScreen.removePrefix("adjust:").toLongOrNull() ?: 0L else 0L
+    val openAdjust = when {
+        startScreen.startsWith("adjust:") -> startScreen.removePrefix("adjust:").toLongOrNull() ?: 0L
+        startScreen == "kit" -> -2L
+        startScreen == "addmany" -> -3L
+        else -> 0L
+    }
     /** Debug screenshots can open the Log box with a sentence already heard: "log:ate 2 eggs". */
     val openLog = if (startScreen.startsWith("log:")) startScreen.removePrefix("log:").ifBlank { " " } else null
     /** Something to open straight away: from the widget ("voice", "log") or, in debug builds, "buyany", "trip", "scan:CODE". */
@@ -547,7 +552,10 @@ private fun MainTabs(
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
             "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true }, onQuickLog = { heard = ""; logThrow = false; logOpen = true })
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
-            "inventory" -> InventoryScreen(s, today, currency, onOpen, modifier)
+            "inventory" -> {
+                val kits by vm.kitValues.collectAsStateWithLifecycle()
+                InventoryScreen(s, today, currency, onOpen, modifier, kits)
+            }
             else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn, currency)
         }
     }
@@ -577,7 +585,25 @@ private fun PantryList(
     val weekStart = rememberWeekStart(vm, today)
     var filter by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
-    var adjusting by rememberSaveable { mutableLongStateOf(openAdjust) }
+    var adjusting by rememberSaveable { mutableLongStateOf(openAdjust.coerceAtLeast(0L)) }
+    var menuItem by rememberSaveable { mutableLongStateOf(0L) }
+    var menuKit by rememberSaveable { mutableStateOf<String?>(null) }
+    var openKit by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -2L) "Medicine kit" else null) }
+    var addMany by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -3L) "Medicine kit" else null) }
+    val kitNames = state.items.map { it.groupName }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+    val kitValues by vm.kitValues.collectAsStateWithLifecycle()
+    state.item(menuItem)?.let { m ->
+        TileMenu(m.name, listOf(m), kitNames, false, vm, onChangeAmount = { adjusting = m.id }) { menuItem = 0L }
+    }
+    menuKit?.let { k ->
+        TileMenu(k, state.items.filter { it.groupName.equals(k, ignoreCase = true) }, kitNames, true, vm, null) { menuKit = null }
+    }
+    openKit?.let { k ->
+        KitDialog(vm, state, k, currency, today, kitValues[k], snackbar, onOpen = { openKit = null; onOpen(it) }, onAddMore = { addMany = k }) { openKit = null }
+    }
+    addMany?.let { k ->
+        AddManyDialog(vm, kitNames, snackbar, startKit = k) { addMany = null }
+    }
     var showNew by remember { mutableStateOf(vm.shouldShowWhatsNew()) }
     if (showNew) {
         AlertDialog(
@@ -585,10 +611,13 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("💊  Kits: ⋮ › Add many, paste your whole list (one per line) and it becomes one kit tile, like Medicine kit. Give the kit one value for Inventory.")
+                    Text("🔀  Your order: hold any tile to move it to the front or the end, or hide it from Pantry (it stays in All items and Inventory).")
+                    Text("🏷️  Brands inside an item: name the brand when you buy (Yippee, Maggi). The item page shows each brand's count and price, and asks which one you used.")
                     Text("🔎  To buy: start typing and your saved items show up with their pictures. Tap one to add it, instead of making a new note.")
                     Text("🗑️  Thrown away (expired, went bad) has its own section on Weekly with what it cost you, apart from what you used. Tap + Log there.")
                     Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included. Filter it by Everyday or Long-lasting.")
-                    Text("🧱  New Pantry: square tiles with each item's picture and what's left. Tap for everything, hold to change the amount. ⋮ switches between Available, Out of stock and All items.")
+                    Text("🧱  Pantry tiles: each item's picture and what's left. Tap for everything, hold for amount, order and hiding. ⋮ switches between Available, Out of stock and All items.")
                     Text("🧹  Simpler: the mic and ⚡ buttons are gone. Spending is on Weekly only, and this week starts from zero.")
                     Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
                     Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
@@ -642,10 +671,12 @@ private fun PantryList(
         }
     }
     // What you have: running low first, then what expires soonest, then A to Z.
-    val available = filtered.filter { state.stock(it.id) > 0 }.sortedWith(
+    // Your own order first (front, usual, end), then running low, what expires soonest, A to Z. Hidden ones only in All items.
+    val available = filtered.filter { state.stock(it.id) > 0 && !it.hiddenHome }.sortedWith(
         compareBy<Item>({ if (isLow(it)) 0 else 1 }, { daysToExpiry(it)?.takeIf { d -> d <= 7 } ?: Long.MAX_VALUE }, { it.name.lowercase() }),
-    )
-    val outOfStock = filtered.filter { state.stock(it.id) <= 0 }.sortedBy { it.name.lowercase() }
+    ).sortedBy { it.homeOrder }
+    val outOfStock = filtered.filter { state.stock(it.id) <= 0 && !it.hiddenHome }.sortedBy { it.name.lowercase() }.sortedBy { it.homeOrder }
+    fun kitItems(name: String) = state.items.filter { it.groupName.equals(name, ignoreCase = true) }
     val showStrips = filter.isEmpty() && query.isEmpty()
     val expiringSoon = state.items.filter { state.stock(it.id) > 0 && daysToExpiry(it)?.let { d -> d <= 7 } == true }.sortedBy { daysToExpiry(it) }
     val rowFor: @Composable (Item) -> Unit = { row ->
@@ -655,8 +686,19 @@ private fun PantryList(
             status = if (isLow(row)) Pantry.status(state.entries(row.id), row.counting(), today) else StockStatus.OK,
             expiringSoon = daysToExpiry(row)?.let { it <= 3 } == true,
             onClick = { onOpen(row.id) },
-            onLongClick = { adjusting = row.id },
+            onLongClick = { menuItem = row.id },
         )
+    }
+    val tilesFor: androidx.compose.foundation.lazy.grid.LazyGridScope.(List<Item>, String) -> Unit = { list, prefix ->
+        foldKits(list).forEach { t ->
+            when (t) {
+                is Item -> item(key = "$prefix-${t.id}") { rowFor(t) }
+                is KitRef -> item(key = "$prefix-kit-${t.name}") {
+                    val inKit = kitItems(t.name)
+                    KitTile(t.name, inKit, inKit.count { state.stock(it.id) > 0 }, onClick = { openKit = t.name }, onLongClick = { menuKit = t.name })
+                }
+            }
+        }
     }
     val pager = rememberPagerState { 3 }
     val outList = outOfStock.filter { !it.noRebuy }
@@ -679,7 +721,7 @@ private fun PantryList(
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                        PantryViewMenu(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+                        PantryViewMenu(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager.currentPage, onAddMany = { addMany = kitNames.firstOrNull() ?: "Medicine kit" }) { scope.launch { pager.animateScrollToPage(it) } }
                     }
                 },
                 singleLine = true,
@@ -754,11 +796,11 @@ private fun PantryList(
                         if (available.isEmpty()) {
                             item(key = "no-available", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing available right now") }
                         }
-                        available.forEach { row -> item(key = "a-${row.id}") { rowFor(row) } }
+                        tilesFor(available, "a")
                     }
                     1 -> {
                         if (outList.isEmpty()) item(key = "no-out", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing is out of stock") }
-                        outList.forEach { row -> item(key = "o-${row.id}") { rowFor(row) } }
+                        tilesFor(outList, "o")
                     }
                     else -> {
                         if (everything.isEmpty()) item(key = "no-all", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing here") }

@@ -425,19 +425,40 @@ private const val INV_EVERYDAY = "everyday"
 
 /** Everything you have at home and what it's worth, by type. */
 @Composable
-fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOpen: (Long) -> Unit, modifier: Modifier) {
+fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOpen: (Long) -> Unit, modifier: Modifier, kitValues: Map<String, Long> = emptyMap()) {
+    fun kitValue(kit: String): Long? = kitValues.entries.firstOrNull { it.key.equals(kit, ignoreCase = true) }?.value
     var filter by rememberSaveable { mutableStateOf(INV_ALL) }
     val all = state.items.filter { state.stock(it.id) > 0 }.map { item ->
         val low = Pantry.status(state.entries(item.id), item.counting(), today) != StockStatus.OK
-        Inventory.Line(item.id, item.category, Inventory.worthMinor(state.entries(item.id), state.stock(item.id)), state.isLong(item.id), low)
+        val kit = item.groupName.takeIf { it.isNotBlank() }
+        // A kit with its own value counts as that value; its things aren't priced one by one.
+        val worth = if (kit != null && kitValue(kit) != null) null
+        else com.rachitratnammudaliar.kitchtally.domain.Brands.worthMinor(state.entries(item.id)) ?: Inventory.worthMinor(state.entries(item.id), state.stock(item.id))
+        Inventory.Line(item.id, kit?.let { "📁 $it" } ?: item.category, worth, state.isLong(item.id), low)
     }
-    val summary = Inventory.summary(all)
-    val shown = when (filter) {
-        INV_LONG -> all.filter { it.long }
-        INV_EVERYDAY -> all.filter { !it.long }
+    val valuedKits = all.map { it.category }.filter { it.startsWith("📁 ") }.distinct().mapNotNull { c -> kitValue(c.removePrefix("📁 "))?.let { c to it } }.toMap()
+    val kitLong = valuedKits.keys.associateWith { c -> all.filter { it.category == c }.all { it.long } }
+    val base = Inventory.summary(all)
+    val summary = base.copy(
+        totalMinor = base.totalMinor + valuedKits.values.sum(),
+        longMinor = base.longMinor + valuedKits.filterKeys { kitLong[it] == true }.values.sum(),
+        everydayMinor = base.everydayMinor + valuedKits.filterKeys { kitLong[it] != true }.values.sum(),
+        unpriced = all.count { it.worthMinor == null && it.category !in valuedKits },
+    )
+    // Food, Medical, Household…: each item by its own type; a kit by the type of its things.
+    val itemKind = state.items.associate { it.id to com.rachitratnammudaliar.kitchtally.domain.Kinds.of(it.category) }
+    val kindOf = { l: Inventory.Line -> itemKind[l.itemId] ?: com.rachitratnammudaliar.kitchtally.domain.Kinds.OTHER }
+    val kindTotals = com.rachitratnammudaliar.kitchtally.domain.Kinds.order.associateWith { k ->
+        all.filter { kindOf(it) == k }.sumOf { it.worthMinor ?: 0L } +
+            valuedKits.filterKeys { c -> all.firstOrNull { it.category == c }?.let(kindOf) == k }.values.sum()
+    }.filter { (k, v) -> v > 0 || all.any { kindOf(it) == k } }
+    val shown = when {
+        filter == INV_LONG -> all.filter { it.long }
+        filter == INV_EVERYDAY -> all.filter { !it.long }
+        filter.startsWith("kind:") -> all.filter { kindOf(it) == filter.removePrefix("kind:") }
         else -> all
     }
-    val groups = Inventory.byCategory(shown)
+    val groups = Inventory.byCategory(shown).sortedByDescending { (c, l) -> valuedKits[c] ?: l.sumOf { it.worthMinor ?: 0L } }
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "hero") {
@@ -448,16 +469,25 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                     Text(Money.format(summary.totalMinor, currency), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = on)
                     Text("${summary.count} item${if (summary.count == 1) "" else "s"} in stock", style = MaterialTheme.typography.bodyMedium, color = on)
                     Spacer(Modifier.padding(top = 4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(Money.format(summary.longMinor, currency), "Long-lasting", Modifier.weight(1f)) { filter = INV_LONG }
-                        StatTile(Money.format(summary.everydayMinor, currency), "Everyday", Modifier.weight(1f)) { filter = INV_EVERYDAY }
+                    // One total per type, two per row. Tap one to see only that type.
+                    kindTotals.entries.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { (k, v) ->
+                                StatTile(Money.format(v, currency), "${com.rachitratnammudaliar.kitchtally.domain.Kinds.emoji[k]} $k", Modifier.weight(1f)) { filter = "kind:$k" }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                     if (summary.unpriced > 0) Text("${summary.unpriced} without a price aren't counted. Tap one, open its purchase and add what it's worth.", style = MaterialTheme.typography.bodySmall, color = on)
                 }
             }
         }
         item(key = "chips") {
-            ChipRow(listOf(INV_ALL, INV_EVERYDAY, INV_LONG), filter, { when (it) { INV_LONG -> "🪥 Long-lasting"; INV_EVERYDAY -> "🍳 Everyday"; else -> "All" } }, { filter = it })
+            ChipRow(
+                listOf(INV_ALL, INV_EVERYDAY, INV_LONG) + kindTotals.keys.map { "kind:$it" }, filter,
+                { when { it == INV_LONG -> "🪥 Long-lasting"; it == INV_EVERYDAY -> "🔁 Everyday"; it.startsWith("kind:") -> it.removePrefix("kind:"); else -> "All" } },
+                { filter = it },
+            )
         }
         if (groups.isEmpty()) {
             item(key = "empty") {
@@ -470,8 +500,8 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
         groups.forEach { (category, lines) ->
             item(key = "c-$category") {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${Categories.emojiFor(category)}  $category", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    Text(Money.format(lines.sumOf { it.worthMinor ?: 0L }, currency), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(if (category.startsWith("📁 ")) category else "${Categories.emojiFor(category)}  $category", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text(Money.format(valuedKits[category] ?: lines.sumOf { it.worthMinor ?: 0L }, currency) + if (valuedKits.containsKey(category)) " (kit)" else "", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
             lines.forEach { line ->
@@ -487,7 +517,7 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                                     Text(item.unitValue().leftLabel(state.stock(item.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            Text(line.worthMinor?.let { Money.format(it, currency) } ?: "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                            Text(line.worthMinor?.let { Money.format(it, currency) } ?: if (line.category in valuedKits) "in kit" else "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                                 color = if (line.worthMinor == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         }
                     }

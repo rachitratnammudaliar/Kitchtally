@@ -843,7 +843,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun buy(
         state: PantryState, item: Item, amount: Double?, priceMinor: Long?, shop: String?, onSale: Boolean,
-        free: Boolean = false, valueMinor: Long? = null, onDone: (message: String, undo: () -> Unit) -> Unit,
+        free: Boolean = false, valueMinor: Long? = null, brand: String = "", onDone: (message: String, undo: () -> Unit) -> Unit,
     ) {
         val entries = state.entries(item.id)
         val q = amount?.takeIf { it > 0 } ?: Pantry.buyAmount(item.unitValue(), entries, item.packSize)
@@ -855,7 +855,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
                 val id = dao.insert(
                     Event(
                         itemId = item.id, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = q, priceMinor = price, shop = where.take(30),
-                        countsFromDay = buyCountsFrom(), onSale = onSale && !free, free = free, valueMinor = if (free) valueMinor else null,
+                        countsFromDay = buyCountsFrom(), onSale = onSale && !free, free = free, valueMinor = if (free) valueMinor else null, brand = brand.trim().take(30),
                     ),
                 )
                 dao.clearRefill(item.id)
@@ -911,6 +911,88 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             onCreated(id)
+        }
+    }
+
+    private val _kitValues = MutableStateFlow(prefs.kitValues)
+    /** What each kit is worth as a whole, if you said. */
+    val kitValues: StateFlow<Map<String, Long>> = _kitValues.asStateFlow()
+
+    fun setKitValue(kit: String, minor: Long?) {
+        val next = _kitValues.value.toMutableMap().also { if (minor == null) it.remove(kit) else it[kit] = minor }
+        prefs.kitValues = next
+        _kitValues.value = next
+    }
+
+    /**
+     * Adds a whole pasted list as items in [kit] (a new or existing kit), each with what you have now.
+     * It's stock you already had, so nothing counts as spent; prices are only what each is worth.
+     */
+    fun addKit(kit: String, category: String, lines: List<com.rachitratnammudaliar.kitchtally.domain.BulkLine>, onDone: (Int) -> Unit) {
+        val kitName = kit.trim().take(30)
+        if (lines.isEmpty()) return
+        viewModelScope.launch {
+            val existing = dao.items()
+            var added = 0
+            db.withTransaction {
+                lines.forEach { l ->
+                    val same = existing.firstOrNull { it.name.equals(l.name, ignoreCase = true) }
+                    val id = if (same != null) {
+                        dao.update(same.copy(groupName = kitName.ifEmpty { same.groupName }))
+                        same.id
+                    } else {
+                        dao.insertItemWithEvents(
+                            Item(
+                                name = l.name, category = category, unit = l.unit.name, life = com.rachitratnammudaliar.kitchtally.domain.Life.LONG.name,
+                                lowAt = Pantry.defaultLowAt(l.unit), step = Pantry.defaultStep(l.unit), packSize = 0.0, countMeals = false,
+                                groupName = kitName, longLasting = true,
+                            ),
+                            emptyList(),
+                        )
+                    }
+                    dao.insert(
+                        Event(
+                            itemId = id, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = l.amount,
+                            free = true, valueMinor = l.priceMinor, expiryDay = l.expiry?.toEpochDay() ?: 0L, note = "Already had",
+                        ),
+                    )
+                    added++
+                }
+            }
+            onDone(added)
+        }
+    }
+
+    /** Puts items at the front or the end of Pantry, or back in their usual place. */
+    fun moveOnHome(items: List<Item>, toFront: Boolean?) {
+        viewModelScope.launch {
+            val all = dao.items()
+            val order = when (toFront) {
+                true -> com.rachitratnammudaliar.kitchtally.domain.HomeOrder.front(all.map { it.homeOrder })
+                false -> com.rachitratnammudaliar.kitchtally.domain.HomeOrder.end(all.map { it.homeOrder })
+                null -> 0
+            }
+            items.forEach { i -> dao.item(i.id)?.let { dao.update(it.copy(homeOrder = order)) } }
+        }
+    }
+
+    fun setHiddenHome(items: List<Item>, hidden: Boolean) {
+        viewModelScope.launch { items.forEach { i -> dao.item(i.id)?.let { dao.update(it.copy(hiddenHome = hidden)) } } }
+    }
+
+    fun setGroup(item: Item, kit: String) {
+        viewModelScope.launch { dao.item(item.id)?.let { dao.update(it.copy(groupName = kit.trim().take(30))) } }
+    }
+
+    /** A use of one brand (or any, if [brand] is empty). [amount] null = one tap's worth. */
+    fun useBrand(item: Item, brand: String, shared: Boolean, amount: Double? = null, onLogged: (eventId: Long, amount: Double) -> Unit) {
+        viewModelScope.launch {
+            tapLock.withLock {
+                val q = Pantry.useAmount(amount ?: item.step, dao.stockOf(item.id))
+                if (q <= 0) return@withLock
+                val id = dao.insert(Event(itemId = item.id, type = (if (shared) EventType.SHARED else EventType.USED).name, epochDay = LocalDate.now().toEpochDay(), quantity = q, brand = brand.trim().take(30)))
+                onLogged(id, q)
+            }
         }
     }
 
@@ -1013,7 +1095,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
         val items = dao.items()
-        val text = Backup.encode(items, dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs(), dao.barcodes())
+        val text = Backup.encode(items, dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs(), dao.barcodes(), prefs.kitValues)
         getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
             ?: throw IllegalStateException("Couldn't write the file")
         prefs.lastBackupDay = LocalDate.now().toEpochDay()
@@ -1034,6 +1116,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
             contents.notes.forEach { dao.insert(it.copy(id = 0)) }
             contents.quickLogs.forEach { dao.insert(it.copy(id = 0)) }
             contents.barcodes.forEach { b -> newIds[b.itemId]?.let { dao.insert(b.copy(itemId = it)) } }
+            if (contents.kitValues.isNotEmpty()) { prefs.kitValues = contents.kitValues; _kitValues.value = contents.kitValues }
             contents.recipes.forEach { r ->
                 val lines = r.lineList().mapNotNull { l -> newIds[l.itemId]?.let { l.copy(itemId = it) } }
                 dao.insert(r.copy(id = 0, lines = encodeLines(lines)))
