@@ -657,7 +657,8 @@ tap "Apply 2"
 check "2 changes made" "Changes applied"
 open_app pantry
 check_scroll "Long pasta" "Renamed item on Pantry"
-check_scroll "Bread" "Delete didn't happen without a tick"
+open_app "item:1"
+check "Bread" "Delete didn't happen without a tick"
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
