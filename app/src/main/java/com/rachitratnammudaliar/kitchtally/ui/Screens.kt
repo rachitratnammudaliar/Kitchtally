@@ -272,6 +272,7 @@ fun KitchtallyRoot(
         startScreen.startsWith("adjust:") -> startScreen.removePrefix("adjust:").toLongOrNull() ?: 0L
         startScreen == "kit" -> -2L
         startScreen == "addmany" -> -3L
+        startScreen == "aifix" -> -4L
         else -> 0L
     }
     /** Debug screenshots can open the Log box with a sentence already heard: "log:ate 2 eggs". */
@@ -590,6 +591,7 @@ private fun PantryList(
     var menuKit by rememberSaveable { mutableStateOf<String?>(null) }
     var openKit by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -2L) "Medicine kit" else null) }
     var addMany by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -3L) "Medicine kit" else null) }
+    var aiFix by rememberSaveable { mutableStateOf(openAdjust == -4L) }
     val kitNames = state.items.map { it.groupName }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     val kitValues by vm.kitValues.collectAsStateWithLifecycle()
     state.item(menuItem)?.let { m ->
@@ -604,6 +606,7 @@ private fun PantryList(
     addMany?.let { k ->
         AddManyDialog(vm, kitNames, snackbar, startKit = k) { addMany = null }
     }
+    if (aiFix) AiFixDialog(vm, state, kitNames, snackbar, scope) { aiFix = false }
     var showNew by remember { mutableStateOf(vm.shouldShowWhatsNew()) }
     if (showNew) {
         AlertDialog(
@@ -611,6 +614,8 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🤖  Fix with AI: ⋮ › Fix with AI. Copy your pantry into Claude or ChatGPT, paste back the changes it writes, check them, Apply. Nothing leaves your phone on its own.")
+                    Text("📊  Inventory totals by type now put your own categories in the right place (Health And Fitness counts as Medical).")
                     Text("💊  Kits: ⋮ › Add many, paste your whole list (one per line) and it becomes one kit tile, like Medicine kit. Give the kit one value for Inventory.")
                     Text("🔀  Your order: hold any tile to move it to the front or the end, or hide it from Pantry (it stays in All items and Inventory).")
                     Text("🏷️  Brands inside an item: name the brand when you buy (Yippee, Maggi). The item page shows each brand's count and price, and asks which one you used.")
@@ -721,7 +726,7 @@ private fun PantryList(
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-                        PantryViewMenu(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager.currentPage, onAddMany = { addMany = kitNames.firstOrNull() ?: "Medicine kit" }) { scope.launch { pager.animateScrollToPage(it) } }
+                        PantryViewMenu(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager.currentPage, onAddMany = { addMany = kitNames.firstOrNull() ?: "Medicine kit" }, onAiFix = { aiFix = true }) { scope.launch { pager.animateScrollToPage(it) } }
                     }
                 },
                 singleLine = true,

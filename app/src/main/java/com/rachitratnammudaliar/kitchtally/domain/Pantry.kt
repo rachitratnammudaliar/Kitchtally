@@ -179,12 +179,16 @@ object Kinds {
     val order = listOf(FOOD, MEDICAL, HOUSEHOLD, CARE, OTHER)
     val emoji = mapOf(FOOD to "🍳", MEDICAL to "💊", HOUSEHOLD to "🧻", CARE to "🧴", OTHER to "📦")
 
-    fun of(category: String): String = when (category.trim().lowercase()) {
-        "health", "medicine", "medical" -> MEDICAL
-        "household", "cleaning" -> HOUSEHOLD
-        "personal care", "toiletries" -> CARE
-        "other" -> OTHER
-        else -> FOOD
+    // Matches words, so your own categories ("Health And Fitness", "Vitamins") land in the right group.
+    fun of(category: String): String {
+        val c = category.trim().lowercase()
+        return when {
+            listOf("health", "medic", "pharm", "vitamin", "supplement", "fitness", "first aid").any { it in c } -> MEDICAL
+            listOf("personal", "toiletr", "hygiene", "beauty", "cosmetic").any { it in c } -> CARE
+            listOf("household", "cleaning", "laundry").any { it in c } -> HOUSEHOLD
+            c == "other" -> OTHER
+            else -> FOOD
+        }
     }
 }
 

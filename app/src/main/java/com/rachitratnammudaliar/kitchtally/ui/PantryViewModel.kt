@@ -963,6 +963,68 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Applies the "Fix with AI" changes you kept, in order, in one go: all of them or none.
+     * Amounts are logged as corrections (nothing counts as spent), so Weekly stays right.
+     */
+    fun applyFix(state: PantryState, steps: List<com.rachitratnammudaliar.kitchtally.domain.AiFix.Step>, onDone: (Int) -> Unit) {
+        val ok = steps.filter { it.ok }
+        if (ok.isEmpty()) return
+        viewModelScope.launch {
+            var done = 0
+            val deleted = mutableListOf<Item>()
+            val stockNow = mutableMapOf<Long, Double>()
+            val today = LocalDate.now().toEpochDay()
+            db.withTransaction {
+                suspend fun byName(name: String?): Item? = name?.let { n -> dao.items().firstOrNull { it.name.equals(n, ignoreCase = true) } }
+                ok.forEach { step ->
+                    when (val c = step.command) {
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.SetAmount -> byName(step.item)?.let { i ->
+                            val now = stockNow[i.id] ?: state.stock(i.id)
+                            val diff = c.amount - now
+                            if (kotlin.math.abs(diff) > 1e-9) dao.insert(Event(itemId = i.id, type = EventType.ADJUST.name, epochDay = today, quantity = diff, note = "Fix with AI"))
+                            stockNow[i.id] = c.amount; done++
+                        }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Used -> byName(step.item)?.let { i ->
+                            dao.insert(Event(itemId = i.id, type = EventType.USED.name, epochDay = today, quantity = c.amount, note = "Fix with AI"))
+                            stockNow[i.id] = (stockNow[i.id] ?: state.stock(i.id)) - c.amount; done++
+                        }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Rename -> byName(step.item)?.let { dao.update(it.copy(name = c.newName)); done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Category -> byName(step.item)?.let { dao.update(it.copy(category = c.category)); done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Note -> byName(step.item)?.let { dao.update(it.copy(notes = c.text)); done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.PutInKit -> byName(step.item)?.let { dao.update(it.copy(groupName = c.kit)); done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Hide -> byName(step.item)?.let { dao.update(it.copy(hiddenHome = c.hidden)); done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.Delete -> byName(step.item)?.let { dao.delete(it); deleted += it; done++ }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.KitValue -> {
+                            val name = dao.items().map { it.groupName }.firstOrNull { it.equals(c.kit, ignoreCase = true) } ?: c.kit
+                            setKitValue(name, c.minor); done++
+                        }
+                        is com.rachitratnammudaliar.kitchtally.domain.AiFix.Command.AddToKit -> {
+                            val all = dao.items()
+                            val kitName = all.map { it.groupName }.firstOrNull { it.equals(c.kit, ignoreCase = true) } ?: c.kit
+                            // Same type as the rest of the kit; a new kit counts as Health.
+                            val category = all.firstOrNull { it.groupName.equals(kitName, ignoreCase = true) }?.category ?: "Health"
+                            val l = c.line
+                            val id = dao.insertItemWithEvents(
+                                Item(
+                                    name = l.name, category = category, unit = l.unit.name, life = com.rachitratnammudaliar.kitchtally.domain.Life.LONG.name,
+                                    lowAt = Pantry.defaultLowAt(l.unit), step = Pantry.defaultStep(l.unit), packSize = 0.0, countMeals = false,
+                                    groupName = kitName, longLasting = true,
+                                ),
+                                emptyList(),
+                            )
+                            dao.insert(Event(itemId = id, type = EventType.BOUGHT.name, epochDay = today, quantity = l.amount, free = true, valueMinor = l.priceMinor, expiryDay = l.expiry?.toEpochDay() ?: 0L, note = "Already had"))
+                            done++
+                        }
+                        null -> Unit
+                    }
+                }
+            }
+            withContext(Dispatchers.IO) { deleted.forEach { PhotoStore.delete(getApplication(), it.photoFile) } }
+            onDone(done)
+        }
+    }
+
     /** Puts items at the front or the end of Pantry, or back in their usual place. */
     fun moveOnHome(items: List<Item>, toFront: Boolean?) {
         viewModelScope.launch {

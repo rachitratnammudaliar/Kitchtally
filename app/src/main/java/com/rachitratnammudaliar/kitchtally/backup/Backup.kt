@@ -144,7 +144,7 @@ object Backup {
                 life = Life.fromName(o.optString("life")).name,
                 lowAt = lowAt,
                 refillNeeded = o.optBoolean("refillNeeded", false),
-                notes = o.optString("notes").take(500),
+                notes = o.optString("notes").take(4000),
                 createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 step = step,
                 hiddenFromList = o.optBoolean("hiddenFromList", false),

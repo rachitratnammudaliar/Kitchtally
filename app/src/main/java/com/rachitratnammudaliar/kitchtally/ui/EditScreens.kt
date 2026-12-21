@@ -469,7 +469,7 @@ fun EditItemScreen(vm: PantryViewModel, state: PantryState?, id: Long, onDone: (
             }
             OutlinedTextField(
                 value = notes,
-                onValueChange = { notes = it.take(500) },
+                onValueChange = { notes = it.take(4000) },
                 label = { Text("Notes (optional)") },
                 placeholder = { Text("Brand, size, where it's kept…") },
                 minLines = 2,
