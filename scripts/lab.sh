@@ -284,16 +284,16 @@ adb shell pm clear $PKG >/dev/null
 open_app "inventory"
 # Spaghetti: 2 packets bought for 1.58, 1 used, so 1 left = 0.79. Face cream: 12.90 bought, a quarter used = 9.68.
 check "€0.79" "Spaghetti, 1 packet left, is worth 0.79"
-check "€9.68" "Face cream, three quarters left, is worth 9.68"
+check_scroll "€9.68" "Face cream, three quarters left, is worth 9.68"
 open_app "log:ate half a packet of spaghetti"
 tap "Log it"
 open_app "inventory"
-check "€0.40" "After using half a packet, spaghetti drops to 0.40"
+check_scroll "€0.40" "After using half a packet, spaghetti drops to 0.40"
 check_not "€0.79" "The old 0.79 is gone"
 open_app "log:bought 1 spaghetti for 0.79"
 tap "Log it"
 open_app "inventory"
-check "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
+check_scroll "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
 shot 20-inventory-after-changes
 
 echo "== 16. A new item: no stock, no value, until it's bought"

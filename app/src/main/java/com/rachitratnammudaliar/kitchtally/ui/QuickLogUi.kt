@@ -484,7 +484,7 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
         }
         item(key = "chips") {
             ChipRow(
-                listOf(INV_ALL) + kindTotals.keys.map { "kind:$it" } + listOf(INV_EVERYDAY, INV_LONG), filter,
+                listOf(INV_ALL, INV_EVERYDAY, INV_LONG) + kindTotals.keys.map { "kind:$it" }, filter,
                 { when { it == INV_LONG -> "🪥 Long-lasting"; it == INV_EVERYDAY -> "🔁 Everyday"; it.startsWith("kind:") -> it.removePrefix("kind:"); else -> "All" } },
                 { filter = it },
             )
