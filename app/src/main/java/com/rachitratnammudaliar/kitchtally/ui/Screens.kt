@@ -590,6 +590,7 @@ private fun PantryList(
     var menuKit by rememberSaveable { mutableStateOf<String?>(null) }
     var openKit by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -2L) "Medicine kit" else null) }
     var addMany by rememberSaveable { mutableStateOf<String?>(if (openAdjust == -3L) "Medicine kit" else null) }
+    val kitNames = state.items.map { it.groupName }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     val kitValues by vm.kitValues.collectAsStateWithLifecycle()
     state.item(menuItem)?.let { m ->
         TileMenu(m.name, listOf(m), kitNames, false, vm, onChangeAmount = { adjusting = m.id }) { menuItem = 0L }
@@ -675,7 +676,6 @@ private fun PantryList(
         compareBy<Item>({ if (isLow(it)) 0 else 1 }, { daysToExpiry(it)?.takeIf { d -> d <= 7 } ?: Long.MAX_VALUE }, { it.name.lowercase() }),
     ).sortedBy { it.homeOrder }
     val outOfStock = filtered.filter { state.stock(it.id) <= 0 && !it.hiddenHome }.sortedBy { it.name.lowercase() }.sortedBy { it.homeOrder }
-    val kitNames = state.items.map { it.groupName }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     fun kitItems(name: String) = state.items.filter { it.groupName.equals(name, ignoreCase = true) }
     val showStrips = filter.isEmpty() && query.isEmpty()
     val expiringSoon = state.items.filter { state.stock(it.id) > 0 && daysToExpiry(it)?.let { d -> d <= 7 } == true }.sortedBy { daysToExpiry(it) }
