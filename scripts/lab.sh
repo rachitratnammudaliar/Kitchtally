@@ -106,8 +106,13 @@ open_app pantry
 dump; tap "Got it" || true
 check_not "Spent this week" "Spending isn't on the home screen"
 check_not "Say it" "No mic button"
+check "Available ·" "Pantry shows the Available view"
+check_not "Running low" "No filter chips"
 check_not "Use first" "No Use first box on Pantry"
 shot 01-pantry
+open_app pantry
+adb shell input swipe 540 1400 540 1000 300; sleep 1
+shot 01b-pantry-tiles
 
 echo "== 2. Weekly: no Used today, two numbers, quick logs from sample data"
 tap "Weekly"
@@ -292,7 +297,11 @@ shot 23-after-shopping
 
 echo "== 19. Pantry search and Out of stock"
 open_app pantry
+tap "Show"
+check "All items" "View menu has three choices"
 tap "Out of stock"
+sleep 1
+check "Out of stock ·" "Switched to Out of stock"
 check "Instant noodles" "Noodles are out of stock"
 check "Oats" "Used-up Oats is out of stock"
 open_app pantry
