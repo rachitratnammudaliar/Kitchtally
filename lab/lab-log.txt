@@ -1,0 +1,183 @@
+Installed on 1 device.
+== 1. Fresh install with sample data: Pantry shows the two week numbers
+  (could not find "Got it" to tap)
+PASS  Spending isn't on the home screen
+PASS  No mic button
+PASS  Pantry shows the Available view
+PASS  No filter chips
+PASS  No Use first box on Pantry
+== 2. Weekly: no Used today, two numbers, quick logs from sample data
+PASS  Used today is gone
+PASS  Weekly shows Spent this week
+PASS  Weekly lists quick logs
+PASS  Sample kebab is listed
+PASS  Spent splits groceries and quick logs
+PASS  Items used shows the split
+== 3. Quick log from Weekly (a meal outside)
+PASS  Quick log box opens from Weekly
+PASS  Keyboard is out of the way of Log it
+PASS  Pizza shows on Weekly
+== 4. Edit a quick log, then delete and undo
+PASS  Edit box opens
+PASS  Edited note is saved
+PASS  Undo brings it back
+PASS  Deleted quick log is gone
+== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving
+PASS  Eggs is picked
+PASS  Amount box shows
+PASS  Eggs use shows in this week
+== 6. Said 'bought rice for 3 euros': a purchase with the price
+PASS  Buying Basmati rice
+PASS  Price box shows
+PASS  Rice purchase at 3.00 is in its history
+== 7. Said 'shared half a packet of spaghetti with friends'
+PASS  Spaghetti found
+PASS  Spaghetti shows the shared use
+== 8. Something not in the pantry, no price
+PASS  Unknown food becomes a quick log
+PASS  Sandwich quick log shows on Weekly
+== 9. Using an item with none left is blocked
+PASS  Noodles found
+PASS  Says there are none left
+== 11. Inventory: total worth, groups, filters
+PASS  Inventory hero shows
+PASS  Long-lasting split shows
+PASS  Everyday split shows
+PASS  Rice is listed
+PASS  Everyday hides long-lasting things
+PASS  Face cream is long-lasting
+PASS  Tomatoes not in long-lasting
+PASS  Tapping opens the item
+== 12. Restart keeps everything
+PASS  Quick log survives a restart
+PASS  Deleted one stays deleted
+== 13. Dark mode and big text
+Night mode: yes
+Night mode: no
+PASS  Big text: Pantry still shows
+== 14. Other tabs still work
+PASS  To buy opens
+== 15. Inventory money follows every change (fresh sample data)
+PASS  Spaghetti, 1 packet left, is worth 0.79
+PASS  Face cream, three quarters left, is worth 9.68
+PASS  After using half a packet, spaghetti drops to 0.40
+PASS  The old 0.79 is gone
+PASS  After buying one more, spaghetti is 1.5 packets = 1.19
+== 16. A new item: no stock, no value, until it's bought
+PASS  Oats isn't in Inventory before buying
+PASS  The new item is picked
+PASS  Price box for Oats
+PASS  Oats appears after buying
+PASS  Oats is worth what was paid
+PASS  Used up, Oats leaves Inventory
+== 17. Buying without saying a price uses the last price
+PASS  Tomatoes listed
+== 18. Shopping list: tick and Done shopping adds to Inventory
+PASS  Body wash is on To buy (marked refill)
+PASS  Done shopping appears after ticking
+== 19. Pantry search and Out of stock
+PASS  View menu has three choices
+PASS  Switched to Out of stock
+PASS  Noodles are out of stock
+PASS  Used-up Oats is out of stock
+PASS  Search finds Eggs
+PASS  Search hides others
+== 20. Settings and the week
+PASS  Settings opens
+PASS  Weekly works after all changes
+PASS  Oats shows in the week's used list
+== 21. Bought something that isn't on To buy (noodles, on sale)
+PASS  To buy has Bought…
+PASS  To buy has Shop trip
+PASS  Usual buys show
+PASS  Noodles now in Inventory
+PASS  Noodles worth what was paid
+== 22. A brand-new item straight from Bought
+PASS  Paneer created and picked
+PASS  Paneer worth 3.49
+PASS  Paneer in Inventory
+== 23. Barcode: new code links once, then opens the item
+PASS  Unknown code asks which item
+PASS  Says it will link
+PASS  Known code opens Bought
+PASS  ...for Spaghetti straight away
+PASS  Doesn't ask again
+PASS  Weighing label explained
+PASS  Junk code explained
+== 24. Shop trip with receipt check
+PASS  Trip screen opens
+PASS  Two lines in the trip
+PASS  Trip total 3.88
+PASS  Receipt matches
+PASS  Receipt difference warned
+PASS  Trip purchases in the week
+== 25. Budget while ticking, purchase screen sale switch, widget actions
+PASS  Ticked total shows
+PASS  Purchase screen has On sale
+PASS  Quick log box opens
+== 26. Got for free: many things at once, nothing spent
+PASS  Free mode opens
+PASS  Asks what it's worth, not a price
+PASS  Two free things
+PASS  Free trip shows what it's worth
+PASS  Says nothing spent
+PASS  Inventory shows one total, no separate free line
+PASS  Ketchup is in Inventory
+PASS  Noodles history marks it free
+== 27. Voice: got for free
+PASS  Eggs picked for a free one
+PASS  Asks worth for free
+PASS  Eggs history shows the free one
+== 28. To buy: typing finds your saved items (with their pictures)
+PASS  Saved item suggested
+PASS  Can still add as a note
+PASS  Suggestions close after adding
+PASS  Ketchup is on the list
+== 29. Thrown away has its own section
+PASS  Thrown away form
+PASS  Milk picked
+PASS  Reason picked
+PASS  Weekly has Thrown away
+PASS  Shows why
+PASS  Shows what was lost
+PASS  Log opens straight on Thrown away
+PASS  Asks why it was thrown
+== 30. Medicine kit: paste a whole list, one value for the kit
+PASS  Add many opens
+PASS  Three lines understood
+PASS  Kit shows as one tile
+PASS  Kit tile counts what's inside
+PASS  Kit things aren't separate tiles
+PASS  Kit page opens
+PASS  Kit page lists Paracetamol
+PASS  Inventory shows a Medical total
+PASS  Inventory shows a Food total
+PASS  Medical total is the kit value
+PASS  Medical shows the kit
+PASS  Kit counted at its own value
+PASS  Things inside say in kit
+PASS  Medical hides food
+PASS  Weekly still fine
+== 31. Your own order and hiding
+PASS  Hold menu opens
+PASS  Hidden from Pantry
+PASS  Still in All items
+PASS  Basmati rice moved to the front (1196 -> 791)
+== 32. Brands inside an item
+PASS  Item shows brands
+PASS  Yippee at 0.45 each
+PASS  Maggi at 0.90 each
+PASS  Asks which brand
+PASS  Maggi went down by one
+== 33. Fix with AI: paste change lines, check them, apply
+PASS  Fix with AI opens
+PASS  Set line understood
+PASS  Rename line understood
+PASS  Delete waits for a tick
+PASS  Unknown item is skipped
+PASS  Skipped line names what it looked for
+PASS  Only the safe changes are ticked
+PASS  Changes applied
+PASS  Renamed item on Pantry
+PASS  Delete didn't happen without a tick
+== 146 of 146 checks passed, 0 failed
