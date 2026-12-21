@@ -169,6 +169,25 @@ data class Entry(
     val weekDate: LocalDate get() = if (type == EventType.BOUGHT) countsFrom ?: date else date
 }
 
+/** The big groups for Inventory totals: Food, Medical, Household, Personal care, Other. */
+object Kinds {
+    const val FOOD = "Food"
+    const val MEDICAL = "Medical"
+    const val HOUSEHOLD = "Household"
+    const val CARE = "Personal care"
+    const val OTHER = "Other"
+    val order = listOf(FOOD, MEDICAL, HOUSEHOLD, CARE, OTHER)
+    val emoji = mapOf(FOOD to "🍳", MEDICAL to "💊", HOUSEHOLD to "🧻", CARE to "🧴", OTHER to "📦")
+
+    fun of(category: String): String = when (category.trim().lowercase()) {
+        "health", "medicine", "medical" -> MEDICAL
+        "household", "cleaning" -> HOUSEHOLD
+        "personal care", "toiletries" -> CARE
+        "other" -> OTHER
+        else -> FOOD
+    }
+}
+
 object Categories {
     val presets = listOf(
         "Vegetables", "Fruit", "Staples", "Stock", "Sauces & spreads", "Dairy & eggs", "Meat & protein",

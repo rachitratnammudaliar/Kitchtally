@@ -565,6 +565,11 @@ open_app inventory
 check_scroll "Medicine kit" "Inventory shows the kit"
 check "(kit)" "Kit counted at its own value"
 check "in kit" "Things inside say in kit"
+check "Medical" "Inventory shows a Medical total"
+check "Food" "Inventory shows a Food total"
+tap "Medical"
+check_scroll "Medicine kit" "Medical shows the kit"
+check_not "Basmati rice" "Medical hides food"
 shot 53-inventory-kit
 open_app week
 check "Spent this week" "Weekly still fine"
