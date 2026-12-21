@@ -137,6 +137,7 @@ fun BuyDialog(
     var onSale by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf("") }
     var free by rememberSaveable { mutableStateOf(freeMode) }
+    var brand by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(presetItemId) { if (presetItemId != 0L) itemId = presetItemId }
     val item = state.item(itemId)
     val entries = item?.let { state.entries(it.id) }.orEmpty()
@@ -207,6 +208,11 @@ fun BuyDialog(
                         if (newCode == null && presetItemId == 0L) TextButton(onClick = { itemId = 0L; amount = ""; price = "" }) { Text("Change") }
                     }
                     if (newCode != null) Hint("This barcode will open ${item.name} from now on.")
+                    if (!forTrip) {
+                        val brands = com.rachitratnammudaliar.kitchtally.domain.Brands.names(entries)
+                        OutlinedTextField(value = brand, onValueChange = { brand = it.take(30) }, label = { Text("Brand or type (optional)") }, placeholder = { Text("e.g. Maggi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        if (brands.isNotEmpty()) ChipRow(brands, brands.firstOrNull { it.equals(brand, ignoreCase = true) }, { it }, { brand = if (brand.equals(it, ignoreCase = true)) "" else it })
+                    }
                     val u = item.unitValue()
                     NumberField(
                         amount, { amount = it },
@@ -259,7 +265,7 @@ fun BuyDialog(
                 if (forTrip) {
                     onTripLine(TripLine(chosen.id, q, if (free) priceMinor else priceMinor ?: usualPrice, onSale && !free))
                 } else {
-                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null) { m, u -> scope.undoSnackbar(snackbar, m, u) }
+                    vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null, brand = brand) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                 }
             }) { Text(if (forTrip) "Add" else if (free) "Log it" else "Log purchase") }
         },

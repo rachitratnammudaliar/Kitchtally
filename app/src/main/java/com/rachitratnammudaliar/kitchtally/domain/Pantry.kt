@@ -162,6 +162,8 @@ data class Entry(
     val thrown: Boolean = false,
     /** Why it was thrown away: "Expired", "Went bad"... Empty if not said. */
     val reason: String = "",
+    /** The brand or type (Yippee, Maggi): on a purchase, what was bought; on a use, what was used. Empty = not said. */
+    val brand: String = "",
 ) {
     /** The day this entry counts on the Weekly tab: purchases may be moved to next week. */
     val weekDate: LocalDate get() = if (type == EventType.BOUGHT) countsFrom ?: date else date

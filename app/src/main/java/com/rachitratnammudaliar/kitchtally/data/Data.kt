@@ -76,6 +76,13 @@ data class Item(
     val lastsDays: Int = 0,
     /** Best-before date (epoch day); 0 = none. */
     val expiryDay: Long = 0,
+    // Added in database version 14 (app 1.30.0).
+    /** A kit or group it belongs to ("Medicine kit"): shown as one tile on Pantry. Empty = none. */
+    val groupName: String = "",
+    /** Your own order on Pantry: below 0 at the front, above 0 at the end, 0 = the usual place. */
+    val homeOrder: Int = 0,
+    /** Kept off Pantry's Available and Out of stock (still in All items and Inventory). */
+    val hiddenHome: Boolean = false,
 )
 
 /** Food that isn't a pantry item: a meal outside, a snack. Counts in the week, never becomes an item. */
@@ -134,6 +141,9 @@ data class Event(
     val free: Boolean = false,
     /** For a free BOUGHT: roughly what it's worth, used only for Inventory value. */
     val valueMinor: Long? = null,
+    // Added in database version 14 (app 1.30.0).
+    /** Brand or type (Yippee, Maggi). On a purchase: what was bought; on a use: what was used. Empty = not said. */
+    val brand: String = "",
 )
 
 /** A product barcode linked to an item. One item can have several (a 3-pack and a 5-pack). */
@@ -166,6 +176,7 @@ fun Event.typeValue(): EventType = EventType.fromName(type)
 fun Event.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
 
 fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale, free, valueMinor,
+    brand = brand,
     thrown = type == "USED" && note.startsWith(THREW_AWAY), reason = if (type == "USED" && note.startsWith(THREW_AWAY)) note.removePrefix(THREW_AWAY).removePrefix(" · ").trim() else "")
 
 /** The note on a use that was thrown away, optionally followed by " · reason". */
@@ -440,7 +451,17 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
-@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class, Barcode::class], version = 13, exportSchema = false)
+/** Version 13 -> 14 (app 1.30.0): kits, your own Pantry order, and brands. */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE items ADD COLUMN groupName TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE items ADD COLUMN homeOrder INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE items ADD COLUMN hiddenHome INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE events ADD COLUMN brand TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+@Database(entities = [Item::class, Event::class, ShoppingNote::class, Recipe::class, QuickLog::class, Barcode::class], version = 14, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun pantry(): PantryDao
 
@@ -453,7 +474,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .build().also { instance = it }
             }
     }

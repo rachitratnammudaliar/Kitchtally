@@ -93,6 +93,43 @@ PY
 )
   [ -n "$xy" ] && adb shell input tap $xy && sleep 2
 }
+# Holds the first element whose text contains $1 (long press).
+hold() {
+  dump
+  local xy
+  xy=$(python3 - "$1" <<'PY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and want in t.group(1) and b:
+        x1, y1, x2, y2 = map(int, b.groups()); print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+)
+  if [ -z "$xy" ]; then echo "  (could not find \"$1\" to hold)"; return 1; fi
+  adb shell input swipe $xy $xy 900
+  sleep 2
+}
+# The top edge (y) of the first element whose text is exactly $1, or 99999.
+ypos() {
+  dump
+  python3 - "$1" <<'PY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and t.group(1) == want and b:
+        print(b.group(2)); break
+else:
+    print(99999)
+PY
+}
 type_text() { adb shell input text "$(echo "$1" | sed 's/ /%s/g')"; sleep 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 open_app() {
@@ -501,6 +538,92 @@ tap "Bread" last
 check "Why?" "Asks why it was thrown"
 shot 46-throw-dialog
 tap "Cancel"
+
+echo "== 30. Medicine kit: paste a whole list, one value for the kit"
+open_app addmany
+check "Add many" "Add many opens"
+tap "Paste your list"
+type_text "Paracetamol, 20 tablets"; adb shell input keyevent 66
+type_text "Ibuprofen, 10 tablets, 03/2027"; adb shell input keyevent 66
+type_text "Plasters, 1 box"
+check "3 things" "Three lines understood"
+tap "Whole kit is worth"
+type_text "24.60"
+shot 50-add-many
+tap "Add all"
+sleep 2
+open_app pantry
+check "Medicine kit" "Kit shows as one tile"
+check "3 of 3 in stock" "Kit tile counts what's inside"
+check_not "Paracetamol" "Kit things aren't separate tiles"
+shot 51-pantry-kit
+tap "Medicine kit"
+check "Whole kit is worth" "Kit page opens"
+check "Paracetamol" "Kit page lists Paracetamol"
+shot 52-kit-page
+open_app inventory
+check_scroll "Medicine kit" "Inventory shows the kit"
+check "(kit)" "Kit counted at its own value"
+check "in kit" "Things inside say in kit"
+shot 53-inventory-kit
+open_app week
+check "Spent this week" "Weekly still fine"
+
+echo "== 31. Your own order and hiding"
+open_app pantry
+hold "Face cream"
+check "Move to the front" "Hold menu opens"
+tap "Hide from Pantry"
+sleep 1
+check_not "Face cream" "Hidden from Pantry"
+tap "Show"
+tap "All items"
+sleep 1
+check_scroll "Face cream" "Still in All items"
+open_app pantry
+before=$(ypos "Tomatoes")
+hold "Tomatoes"
+tap "Move to the front"
+sleep 2
+after=$(ypos "Tomatoes")
+CHECKS=$((CHECKS + 1)); if [ "$after" -lt "$before" ] && [ "$after" -lt 900 ]; then echo "PASS  Tomatoes moved to the front ($before -> $after)"; else echo "FAIL  Tomatoes moved to the front ($before -> $after)"; FAILS=$((FAILS + 1)); fi
+shot 54-order
+
+echo "== 32. Brands inside an item"
+open_app shopping
+tap "Bought…"
+tap "Search your items"
+type_text "Instant"
+tap "Instant noodles" last
+tap "Brand or type"
+type_text "Yippee"
+tap "How many"
+type_text "5"
+tap "Price paid"
+type_text "2.25"
+tap "Log purchase"
+tap "Bought…"
+tap "Search your items"
+type_text "Instant"
+tap "Instant noodles" last
+tap "Brand or type"
+type_text "Maggi"
+tap "How many"
+type_text "4"
+tap "Price paid"
+type_text "3.60"
+tap "Log purchase"
+open_app "item:16"
+check "By brand" "Item shows brands"
+check "€0.45 each" "Yippee at 0.45 each"
+check "€0.90 each" "Maggi at 0.90 each"
+shot 55-brands
+tap "− Used"
+check "Which one did you use?" "Asks which brand"
+tap "Maggi"
+sleep 2
+check "3 packets left" "Maggi went down by one"
+shot 56-brand-used
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"

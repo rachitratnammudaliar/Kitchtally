@@ -156,6 +156,14 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putString("theme_mode", value).apply()
 
     /** The exact moment (millis) "Start new week" was tapped. Uses logged earlier that day are left out of the new week. */
+    /** What each kit is worth as a whole ("Medicine kit" -> 2460 cents), when you'd rather not price every item. */
+    var kitValues: Map<String, Long>
+        get() = prefs.getString("kit_values", "").orEmpty().split('\n').mapNotNull { l ->
+            val i = l.lastIndexOf('=')
+            if (i <= 0) null else l.substring(0, i) to (l.substring(i + 1).toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
+        set(value) = prefs.edit().putString("kit_values", value.entries.joinToString("\n") { "${it.key.replace("\n", " ")}=${it.value}" }).apply()
+
     /** Set once 1.29.0 has started this week's spending from zero. */
     var spendResetDone: Boolean
         get() = prefs.getBoolean("spend_reset_129", false)

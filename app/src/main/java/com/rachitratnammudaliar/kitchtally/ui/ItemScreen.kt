@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -113,6 +114,8 @@ fun ItemScreen(
         val entries = state.entries(id)
         val unit = item.unitValue()
         val stock = Pantry.stock(entries)
+        val brandStock = com.rachitratnammudaliar.kitchtally.domain.Brands.stock(entries)
+        var pickBrandFor by rememberSaveable { mutableStateOf<String?>(null) }
         val status = Pantry.status(entries, item.counting(), today)
         val lastPriced = Pantry.lastPriced(entries)
 
@@ -142,13 +145,53 @@ fun ItemScreen(
                 }
             }
 
+            if (brandStock.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("By brand", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        brandStock.forEach { b ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(b.brand, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Text(unit.leftLabel(b.left) + (b.unitPriceMinor?.let { " · ${Money.format(it, currency)} each" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            pickBrandFor?.let { how ->
+                AlertDialog(
+                    onDismissRequest = { pickBrandFor = null },
+                    title = { Text(if (how == "shared") "Which one did you share?" else "Which one did you use?") },
+                    text = {
+                        Column {
+                            brandStock.forEach { b ->
+                                Text(
+                                    "${b.brand} · ${unit.leftLabel(b.left)}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        pickBrandFor = null
+                                        vm.useBrand(item, if (b.brand == "Other") "" else b.brand, shared = how == "shared") { e, amount ->
+                                            scope.undoSnackbar(snackbar, "${if (how == "shared") "Shared" else "Used"} ${unit.label(amount)} of ${b.brand}") { vm.undo(e) }
+                                        }
+                                    }.padding(vertical = 12.dp),
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { pickBrandFor = null }) { Text("Cancel") } },
+                )
+            }
+
             // Quick actions
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Two or more brands left: ask which one.
                 OutlinedButton(onClick = {
-                    vm.use(item, shared = false) { e, amount -> scope.undoSnackbar(snackbar, "Used ${unit.label(amount)}") { vm.undo(e) } }
+                    if (brandStock.size > 1) pickBrandFor = "used"
+                    else vm.useBrand(item, brandStock.singleOrNull()?.brand?.takeIf { it != "Other" } ?: "", shared = false) { e, amount -> scope.undoSnackbar(snackbar, "Used ${unit.label(amount)}") { vm.undo(e) } }
                 }, enabled = stock > 0, modifier = Modifier.weight(1f)) { Text("− Used") }
                 OutlinedButton(onClick = {
-                    vm.use(item, shared = true) { e, amount -> scope.undoSnackbar(snackbar, "Shared ${unit.label(amount)}") { vm.undo(e) } }
+                    if (brandStock.size > 1) pickBrandFor = "shared"
+                    else vm.useBrand(item, brandStock.singleOrNull()?.brand?.takeIf { it != "Other" } ?: "", shared = true) { e, amount -> scope.undoSnackbar(snackbar, "Shared ${unit.label(amount)}") { vm.undo(e) } }
                 }, enabled = stock > 0, modifier = Modifier.weight(1f)) { Text("Shared") }
                 Button(onClick = {
                     vm.quickBuy(state, item) { buy -> scope.undoSnackbar(snackbar, "Added ${unit.label(buy.amount)}") { vm.undoBuy(buy) } }
