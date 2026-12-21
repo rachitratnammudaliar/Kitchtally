@@ -635,6 +635,27 @@ sleep 2
 check "3 packets left" "Maggi went down by one"
 shot 56-brand-used
 
+echo "== 33. Fix with AI: paste change lines, check them, apply"
+open_app aifix
+check "Copy my pantry for AI" "Fix with AI opens"
+tap "Paste the change lines"
+type_text "SET Eggs = 3"; adb shell input keyevent 66
+type_text "RENAME Spaghetti = Long pasta"; adb shell input keyevent 66
+type_text "DELETE Face cream"; adb shell input keyevent 66
+type_text "USED Nothing here = 2"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+check "Eggs: set to 3" "Set line understood"
+check "Rename Spaghetti to Long pasta" "Rename line understood"
+check "Deletes are off until you tick them" "Delete waits for a tick"
+check "Skipped" "Unknown item is skipped"
+check "Apply 2" "Only the safe changes are ticked"
+shot 57-ai-fix
+tap "Apply 2"
+check "2 changes made" "Changes applied"
+open_app pantry
+check_scroll "Long pasta" "Renamed item on Pantry"
+check_scroll "Face cream" "Delete didn't happen without a tick"
+
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
   echo "FAIL  The app crashed"

@@ -1,7 +1,11 @@
 # Changelog
 
-## 1.30.1
+## 1.31.0
 
+Android first; iPhone follows.
+
+- **Fix with AI:** Pantry › ⋮ › Fix with AI. Copy your pantry, paste it into Claude or ChatGPT, say what's wrong, and paste back the change lines it writes (SET, USED, RENAME, CATEGORY, NOTE, KIT, KIT VALUE, ADD TO KIT, HIDE, SHOW, DELETE). You see every change first; anything it can't match is skipped, and deletes stay off until you tick them. The app stays offline
+- Notes can now be much longer (4000 characters); before, long notes were cut at 500
 - Inventory by type: your own categories now land in the right group. "Health And Fitness" (Creatine) counted as Food; it's now Medical. Vitamins and supplements count as Medical too
 
 ## 1.30.0
