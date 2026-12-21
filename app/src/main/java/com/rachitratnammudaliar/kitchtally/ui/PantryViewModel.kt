@@ -88,7 +88,9 @@ data class PantryState(
     val entriesByItem: Map<Long, List<Entry>> = eventsByItem.mapValues { (_, l) ->
         l.map { e ->
             val entry = e.toEntry()
-            val use = entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.USED || entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.SHARED
+            // Uses and purchases logged before "Start new week" that day stay in stock but out of the new week.
+            val use = entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.USED || entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.SHARED ||
+                entry.type == com.rachitratnammudaliar.kitchtally.domain.EventType.BOUGHT
             if (use && cutoffDay != null && entry.date == cutoffDay && e.createdAt < weekCutoffMs) entry.copy(uncounted = true) else entry
         }
     }
@@ -302,10 +304,12 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Logs everything left of an item as thrown away (a use, with a note), and returns its id so it can be undone. */
-    fun throwAway(itemId: Long, quantity: Double, onLogged: (Long) -> Unit = {}) {
+    fun throwAway(itemId: Long, quantity: Double, reason: String = "", onLogged: (Long) -> Unit = {}) {
+        if (quantity <= 0) return
         viewModelScope.launch {
+            val note = if (reason.isBlank()) com.rachitratnammudaliar.kitchtally.data.THREW_AWAY else "${com.rachitratnammudaliar.kitchtally.data.THREW_AWAY} · ${reason.trim().take(30)}"
             val id = dao.insert(
-                Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = quantity, note = "Threw away"),
+                Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = quantity, note = note),
             )
             onLogged(id)
         }
@@ -493,6 +497,14 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     fun setBudget(minor: Long) {
         prefs.budgetMinor = minor
         _budgetMinor.value = prefs.budgetMinor
+    }
+
+    init {
+        // 1.29.0: spending this week starts again from zero, once.
+        if (!prefs.spendResetDone) {
+            prefs.spendResetDone = true
+            startNewWeek(LocalDate.now())
+        }
     }
 
     init {

@@ -104,10 +104,15 @@ echo "== 1. Fresh install with sample data: Pantry shows the two week numbers"
 adb shell pm clear $PKG >/dev/null
 open_app pantry
 dump; tap "Got it" || true
-check "Spent this week" "Pantry shows Spent this week"
-check "Items used" "Pantry shows Items used"
+check_not "Spent this week" "Spending isn't on the home screen"
+check_not "Say it" "No mic button"
+check "Available ·" "Pantry shows the Available view"
+check_not "Running low" "No filter chips"
 check_not "Use first" "No Use first box on Pantry"
 shot 01-pantry
+open_app pantry
+adb shell input swipe 540 1400 540 1000 300; sleep 1
+shot 01b-pantry-tiles
 
 echo "== 2. Weekly: no Used today, two numbers, quick logs from sample data"
 tap "Weekly"
@@ -119,20 +124,18 @@ check "Groceries" "Spent splits groceries and quick logs"
 check "items from your pantry" "Items used shows the split"
 shot 02-weekly
 
-echo "== 3. Quick log by typing: kebab outside 6.50"
-open_app pantry
-tap "Quick log"
-check "Log something" "Quick log box opens"
-tap "Say or type"
-type_text "pizza outside 7.20"
-tap "Fill in" last
-check "Understood: Quick log" "Pizza outside is understood as a quick log"
-check "Pizza outside" "Note is filled in"
-check "7.2" "Price 7.20 is filled in"
+echo "== 3. Quick log from Weekly (a meal outside)"
+open_app week
+tap "+ Log"
+check "Quick log" "Quick log box opens from Weekly"
+tap "What was it?"
+type_text "Pizza outside"
+tap "Cost"
+type_text "7.20"
 shot 03-quick-typed
 check "Log it" "Keyboard is out of the way of Log it"
 tap "Log it"
-tap "Weekly"
+open_app week
 check "Pizza outside" "Pizza shows on Weekly"
 shot 04-weekly-after-pizza
 
@@ -155,29 +158,32 @@ check_not "Pizza outside with Ali" "Deleted quick log is gone"
 
 echo "== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving"
 open_app "log:ate 2 eggs"
-check "Use of Eggs" "Understood as a use of Eggs"
 check "Eggs" "Eggs is picked"
+check "How many" "Amount box shows"
 shot 05-heard-eggs
 tap "Log it"
 open_app week
-check "Used 6 pieces" "Eggs used this week went from 4 to 6"
+check_scroll "Eggs" "Eggs use shows in this week"
 
 echo "== 6. Said 'bought rice for 3 euros': a purchase with the price"
 open_app "log:bought rice for 3 euros"
-check "Purchase of Basmati rice" "Understood as buying Basmati rice"
+check "Basmati rice" "Buying Basmati rice"
+check "Price paid" "Price box shows"
 shot 06-heard-rice
 tap "Log it"
-check "Bought" "Purchase is logged"
+open_app "item:5"
+check_scroll "€3.00" "Rice purchase at 3.00 is in its history"
 
 echo "== 7. Said 'shared half a packet of spaghetti with friends'"
 open_app "log:shared half a packet of spaghetti with friends"
-check "Use of Spaghetti" "Spaghetti found"
+check "Spaghetti" "Spaghetti found"
 tap "Log it"
-check "Shared" "Logged as shared"
+open_app "item:9"
+check_scroll "Shared" "Spaghetti shows the shared use"
 
 echo "== 8. Something not in the pantry, no price"
 open_app "log:random sandwich from a friend"
-check "Quick log" "Unknown food becomes a quick log"
+check "What was it?" "Unknown food becomes a quick log"
 tap "Log it"
 open_app week
 check "Random sandwich" "Sandwich quick log shows on Weekly"
@@ -185,34 +191,21 @@ shot 08-weekly-sandwich
 
 echo "== 9. Using an item with none left is blocked"
 open_app "log:ate instant noodles"
-check "Use of Instant noodles" "Noodles found"
+check "Instant noodles" "Noodles found"
 check "None left to use" "Says there are none left"
 shot 09-none-left
 tap "Cancel"
 
-echo "== 10. Mic on a phone without voice typing: clear message, typing still works"
-open_app pantry
-tap "Say it"
-sleep 3
-if has "Log something"; then
-  check "Voice typing isn't set up" "Explains voice typing is missing"
-  shot 10-no-voice
-  tap "Cancel"
-else
-  echo "INFO  A voice typing screen opened on this emulator"
-  shot 10-voice-screen
-  adb shell input keyevent KEYCODE_BACK; sleep 2
-fi
-
 echo "== 11. Inventory: total worth, groups, filters"
 open_app inventory
-check "Everything at home is worth" "Inventory hero shows"
+check "Estimated value of everything at home" "Inventory hero shows"
 check "Long-lasting" "Long-lasting split shows"
-check "everyday" "Everyday split shows"
+check "Everyday" "Everyday split shows"
 check "Basmati rice" "Rice is listed"
 shot 11-inventory
-tap "Running low"
-shot 12-inventory-low
+tap "Everyday" last
+check_not "Face cream" "Everyday hides long-lasting things"
+shot 12-inventory-everyday
 tap "Long-lasting" last
 check "Face cream" "Face cream is long-lasting"
 check_not "Tomatoes" "Tomatoes not in long-lasting"
@@ -235,7 +228,7 @@ shot 14-weekly-dark
 adb shell cmd uimode night no
 adb shell settings put system font_scale 1.3; sleep 2
 open_app pantry
-check "Spent this week" "Big text: numbers still show"
+check "Available ·" "Big text: Pantry still shows"
 shot 15-pantry-big-text
 open_app "log:kebab outside 6 euro 50"
 shot 16-log-big-text
@@ -276,7 +269,8 @@ sleep 2
 open_app "inventory"
 check_not "Oats" "Oats isn't in Inventory before buying"
 open_app "log:bought 2 oats for 1.80"
-check "Purchase of Oats" "Voice finds the new item"
+check "Oats" "The new item is picked"
+check "Price paid" "Price box for Oats"
 tap "Log it"
 open_app "inventory"
 check "Oats" "Oats appears after buying"
@@ -306,7 +300,11 @@ shot 23-after-shopping
 
 echo "== 19. Pantry search and Out of stock"
 open_app pantry
+tap "Show"
+check "All items" "View menu has three choices"
 tap "Out of stock"
+sleep 1
+check "Out of stock ·" "Switched to Out of stock"
 check "Instant noodles" "Noodles are out of stock"
 check "Oats" "Used-up Oats is out of stock"
 open_app pantry
@@ -392,8 +390,7 @@ echo "== 24. Shop trip with receipt check"
 open_app trip
 check "Shop trip" "Trip screen opens"
 tap "Lidl"
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Eggs"
 tap "Eggs" last
 tap "How many"
@@ -401,8 +398,7 @@ type_text "10"
 tap "Price paid"
 type_text "2.89"
 tap "Add" last
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Milk"
 tap "Milk" last
 tap "Price paid"
@@ -420,7 +416,8 @@ shot 36-trip-diff
 tap "Save"
 sleep 2
 open_app week
-check "Eggs" "Trip purchases in the week"
+tap "Spent this week"
+check_scroll "Eggs" "Trip purchases in the week"
 
 echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
 open_app shopping
@@ -432,21 +429,19 @@ shot 37-ticked
 open_app "buy:6:0"
 check_scroll "On sale" "Purchase screen has On sale"
 open_app log
-check "Log something" "Widget Quick log opens the log box"
+check "Quick log" "Quick log box opens"
 
 echo "== 26. Got for free: many things at once, nothing spent"
 open_app free
 check "Got for free" "Free mode opens"
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Instant"
 tap "Instant noodles" last
 check "Worth about" "Asks what it's worth, not a price"
 tap "How many"
 type_text "5"
 tap "Add" last
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Ketchup"
 tap "as a new item"
 sleep 2
@@ -460,7 +455,7 @@ shot 40-free-trip
 tap "Save"
 sleep 2
 open_app inventory
-check "got for free" "Inventory mentions free things"
+check_not "got for free" "Inventory shows one total, no separate free line"
 check_scroll "Ketchup" "Ketchup is in Inventory"
 shot 41-inventory-free
 open_app "item:16"
@@ -469,11 +464,43 @@ shot 42-noodles-free
 
 echo "== 27. Voice: got for free"
 open_app "log:got 6 eggs for free"
-check "Got for free: Eggs" "Voice understands free"
+check "Eggs" "Eggs picked for a free one"
+check "Worth about" "Asks worth for free"
 tap "Log it"
 open_app "item:10"
 check_scroll "free" "Eggs history shows the free one"
 shot 43-eggs-free
+
+echo "== 28. To buy: typing finds your saved items (with their pictures)"
+open_app shopping
+tap "Add something to buy"
+type_text "Sunflo"
+check "Sunflower oil" "Saved item suggested"
+check "as a note" "Can still add as a note"
+shot 44-tobuy-suggest
+tap "Sunflower oil" last
+check_not "as a note" "Suggestions close after adding"
+check_scroll "Sunflower oil" "Sunflower oil is on the list"
+
+echo "== 29. Thrown away has its own section"
+open_app "log:the milk expired"
+check "Why?" "Thrown away form"
+check "Milk" "Milk picked"
+check "Expired" "Reason picked"
+tap "Log it"
+open_app week
+check_scroll "Thrown away" "Weekly has Thrown away"
+check_scroll "Expired" "Shows why"
+check "lost this week" "Shows what was lost"
+shot 45-weekly-thrown
+tap "+ Log" last
+check "Thrown away" "Log opens straight on Thrown away"
+tap "Which item?"
+type_text "Bread"
+tap "Bread" last
+check "Why?" "Asks why it was thrown"
+shot 46-throw-dialog
+tap "Cancel"
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"

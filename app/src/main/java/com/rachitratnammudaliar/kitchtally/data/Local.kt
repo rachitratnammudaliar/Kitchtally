@@ -156,6 +156,11 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putString("theme_mode", value).apply()
 
     /** The exact moment (millis) "Start new week" was tapped. Uses logged earlier that day are left out of the new week. */
+    /** Set once 1.29.0 has started this week's spending from zero. */
+    var spendResetDone: Boolean
+        get() = prefs.getBoolean("spend_reset_129", false)
+        set(value) = prefs.edit().putBoolean("spend_reset_129", value).apply()
+
     var weekStartedAtMs: Long
         get() = prefs.getLong("week_started_at_ms", 0L)
         set(value) = prefs.edit().putLong("week_started_at_ms", value).apply()

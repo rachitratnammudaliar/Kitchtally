@@ -22,26 +22,6 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_voice"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="@drawable/widget_button"
-            android:contentDescription="@string/widget_voice"
-            android:gravity="center"
-            android:text="🎤"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/widget_log"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/widget_button"
-            android:contentDescription="@string/widget_log"
-            android:gravity="center"
-            android:text="⚡"
-            android:textSize="16sp" />
     </LinearLayout>
 
     <TextView

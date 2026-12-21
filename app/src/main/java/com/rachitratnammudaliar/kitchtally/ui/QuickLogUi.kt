@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rachitratnammudaliar.kitchtally.data.Item
 import com.rachitratnammudaliar.kitchtally.data.QuickLog
 import com.rachitratnammudaliar.kitchtally.data.counting
+import com.rachitratnammudaliar.kitchtally.data.toExtra
 import com.rachitratnammudaliar.kitchtally.data.unitValue
 import com.rachitratnammudaliar.kitchtally.domain.Categories
 import com.rachitratnammudaliar.kitchtally.domain.Extras
@@ -91,7 +92,11 @@ fun rememberWeekStart(vm: PantryViewModel, today: LocalDate, offset: Long = 0): 
 fun weekNumbers(state: PantryState, start: LocalDate): WeekNumbers {
     val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
     val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
-    val extras = Extras.between(state.extras, maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start, start.plusDays(6))
+    val from = maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start
+    // Quick logs made before "Start new week" on that day belong to the old week.
+    val cutoff = state.weekCutoffMs
+    val logs = state.quickLogs.filter { q -> !(cutoff > 0 && q.createdAt < cutoff && java.time.LocalDate.ofEpochDay(q.epochDay) == from) }.map { it.toExtra() }
+    val extras = Extras.between(logs, from, start.plusDays(6))
     return WeekNumbers(start, week.boughtMinor, Extras.totalMinor(extras), week.itemsUsed, extras.size)
 }
 
@@ -154,7 +159,7 @@ fun rememberVoiceInput(onHeard: (String) -> Unit, onUnavailable: () -> Unit): ()
 
 /* ============================ Log dialog ============================ */
 
-private enum class LogKind(val label: String) { QUICK("⚡ Quick"), USE("➖ Used"), BUY("🛒 Bought") }
+private enum class LogKind(val label: String) { QUICK("⚡ Quick"), USE("➖ Used"), BUY("🛒 Bought"), THROW("🗑️ Thrown") }
 
 /**
  * One place to log anything by voice or by typing: a quick log (food that isn't an item), a use or a purchase.
@@ -168,19 +173,21 @@ fun LogDialog(
     snackbar: SnackbarHostState,
     heard: String,
     voiceMissing: Boolean,
-    onMic: () -> Unit,
+    onMic: (() -> Unit)?,
+    startThrow: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     // The dialog has its own window, so its keyboard is put away from inside it (set below).
     val hideKeyboard = remember { mutableStateOf<() -> Unit>({}) }
     var said by rememberSaveable { mutableStateOf(heard) }
-    var kind by rememberSaveable { mutableStateOf(LogKind.QUICK) }
+    var kind by rememberSaveable { mutableStateOf(if (startThrow) LogKind.THROW else LogKind.QUICK) }
     var itemId by rememberSaveable { mutableStateOf(0L) }
     var amount by rememberSaveable { mutableStateOf("") }
     var price by rememberSaveable { mutableStateOf("") }
     var shared by rememberSaveable { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
+    var reason by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf(QuickTag.EATING_OUT) }
     var note by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -210,6 +217,11 @@ fun LogDialog(
                 price = h.priceMinor?.let { Money.minorToInput(it) }.orEmpty()
                 understood = (if (h.free) "Got for free: " else "Purchase of ") + "${state.item(h.itemId)?.name}"
             }
+            is Heard.Throw -> {
+                kind = LogKind.THROW; itemId = h.itemId; reason = h.reason
+                amount = showAmount(h.amount, state.item(h.itemId))
+                understood = "Thrown away: ${state.item(h.itemId)?.name}"
+            }
             is Heard.Quick -> {
                 kind = LogKind.QUICK; tag = h.tag; note = h.note
                 price = h.priceMinor?.let { Money.minorToInput(it) }.orEmpty()
@@ -233,39 +245,40 @@ fun LogDialog(
     val stock = item?.let { state.stock(it.id) } ?: 0.0
     val canLog = when (kind) {
         LogKind.QUICK -> !priceBad
-        LogKind.USE -> item != null && !amountBad && stock > 0
+        LogKind.USE, LogKind.THROW -> item != null && !amountBad && stock > 0
         LogKind.BUY -> item != null && !amountBad && !priceBad
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Log something") },
+        title = { Text(if (onMic != null) "Log something" else when (kind) { LogKind.QUICK -> "Quick log"; LogKind.USE -> "Used"; LogKind.BUY -> "Bought"; LogKind.THROW -> "Thrown away" }) },
         text = {
             val focus = LocalFocusManager.current
             val keyboard = LocalSoftwareKeyboardController.current
             SideEffect { hideKeyboard.value = { focus.clearFocus(); keyboard?.hide() } }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                if (onMic != null) OutlinedTextField(
                     value = said,
                     onValueChange = { said = it.take(120) },
                     placeholder = { Text("Say or type: ate 2 eggs") },
-                    trailingIcon = { IconButton(onClick = onMic) { Text("🎤", modifier = Modifier.semantics { contentDescription = "Say it" }) } },
+                    trailingIcon = { IconButton(onClick = { onMic() }) { Text("🎤", modifier = Modifier.semantics { contentDescription = "Say it" }) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { fill(said) }),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (voiceMissing) Hint("Voice typing isn't set up on this phone. Type it instead, or turn on Google voice typing in your keyboard settings.", error = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onMic != null && voiceMissing) Hint("Voice typing isn't set up on this phone. Type it instead, or turn on Google voice typing in your keyboard settings.", error = true)
+                if (onMic != null) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (understood.isNotEmpty()) "Understood: $understood. Check it below." else "Fill in the boxes below, or say it and they fill in themselves.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     )
                     if (said.isNotBlank()) TextButton(onClick = { fill(said) }) { Text("Fill in") }
                 }
-                HorizontalDivider()
-                ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
+                if (onMic != null) HorizontalDivider()
+                // Opened from a section, it already knows what you're logging; the choice only shows for the general box.
+                if (onMic != null) ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
                 if (kind == LogKind.QUICK) {
                     Text("For food that isn't in your pantry: a meal outside, a snack. It's never added as an item.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TagChips(tag) { tag = it }
@@ -297,9 +310,18 @@ fun LogDialog(
                             amount, { amount = it },
                             if (unit.isLevel) "How much, in % (optional)" else "How many ${unit.plural} (optional)",
                             isError = amountBad, error = "Type a number",
-                            placeholder = if (kind == LogKind.USE) "one tap: ${unit.label(item.step)}" else "usual amount",
+                            placeholder = when (kind) {
+                                LogKind.USE -> "one tap: ${unit.label(item.step)}"
+                                LogKind.THROW -> "all of it: ${unit.label(stock)}"
+                                else -> "usual amount"
+                            },
                         )
-                        if (kind == LogKind.USE) {
+                        if (kind == LogKind.THROW) {
+                            if (stock <= 0) Hint("None left to throw away.", error = true)
+                            Text("Why?", style = MaterialTheme.typography.labelLarge)
+                            ChipRow(com.rachitratnammudaliar.kitchtally.domain.Waste.reasons, com.rachitratnammudaliar.kitchtally.domain.Waste.reasons.firstOrNull { it == reason }, { it }, { reason = if (reason == it) "" else it })
+                            Hint("Goes in Thrown away on Weekly, not in what you used.")
+                        } else if (kind == LogKind.USE) {
                             if (stock <= 0) Hint("None left to use. Log a purchase first, or use Quick log.", error = true)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { shared = !shared }) {
                                 Checkbox(checked = shared, onCheckedChange = { shared = it })
@@ -323,6 +345,10 @@ fun LogDialog(
                 when (kind) {
                     LogKind.QUICK -> vm.addQuickLog(priceMinor, tag, note, onDone = done)
                     LogKind.USE -> item?.let { vm.useAmount(state, it, amountValue, shared, done) }
+                    LogKind.THROW -> item?.let { thing ->
+                        val q = (amountValue ?: stock).coerceAtMost(stock)
+                        vm.throwAway(thing.id, q, reason) { id -> scope.undoSnackbar(snackbar, "Threw away ${thing.unitValue().label(q)} of ${thing.name}") { vm.undo(id) } }
+                    }
                     LogKind.BUY -> item?.let { vm.buy(state, it, amountValue, priceMinor, null, false, free = free, valueMinor = if (free) priceMinor else null, onDone = done) }
                 }
             }) { Text("Log it") }
@@ -395,7 +421,7 @@ fun QuickLogRow(log: QuickLog, currency: String, onClick: () -> Unit) {
 
 private const val INV_ALL = ""
 private const val INV_LONG = "long"
-private const val INV_LOW = "low"
+private const val INV_EVERYDAY = "everyday"
 
 /** Everything you have at home and what it's worth, by type. */
 @Composable
@@ -408,7 +434,7 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
     val summary = Inventory.summary(all)
     val shown = when (filter) {
         INV_LONG -> all.filter { it.long }
-        INV_LOW -> all.filter { it.low }
+        INV_EVERYDAY -> all.filter { !it.long }
         else -> all
     }
     val groups = Inventory.byCategory(shown)
@@ -418,25 +444,20 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                 val on = MaterialTheme.colorScheme.onTertiaryContainer
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Everything at home is worth", style = MaterialTheme.typography.labelLarge, color = on)
+                    Text("Estimated value of everything at home", style = MaterialTheme.typography.labelLarge, color = on)
                     Text(Money.format(summary.totalMinor, currency), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = on)
                     Text("${summary.count} item${if (summary.count == 1) "" else "s"} in stock", style = MaterialTheme.typography.bodyMedium, color = on)
                     Spacer(Modifier.padding(top = 4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(Money.format(summary.longMinor, currency), "Long-lasting", Modifier.weight(1f)) { filter = INV_LONG }
-                        StatTile(Money.format(summary.everydayMinor, currency), "Food & everyday", Modifier.weight(1f)) { filter = INV_ALL }
-                    }
-                    val freeCount = Inventory.freeCount(state.entriesByItem)
-                    if (freeCount > 0) {
-                        val freeWorth = Inventory.freeMinor(state.entriesByItem)
-                        Text("🎁 $freeCount thing${if (freeCount == 1) "" else "s"} got for free" + if (freeWorth > 0) ", worth about ${Money.format(freeWorth, currency)} when you got them" else "", style = MaterialTheme.typography.bodySmall, color = on)
+                        StatTile(Money.format(summary.everydayMinor, currency), "Everyday", Modifier.weight(1f)) { filter = INV_EVERYDAY }
                     }
                     if (summary.unpriced > 0) Text("${summary.unpriced} without a price aren't counted. Tap one, open its purchase and add what it's worth.", style = MaterialTheme.typography.bodySmall, color = on)
                 }
             }
         }
         item(key = "chips") {
-            ChipRow(listOf(INV_ALL, INV_LONG, INV_LOW), filter, { when (it) { INV_LONG -> "🪥 Long-lasting"; INV_LOW -> "⚠️ Running low"; else -> "All" } }, { filter = it })
+            ChipRow(listOf(INV_ALL, INV_EVERYDAY, INV_LONG), filter, { when (it) { INV_LONG -> "🪥 Long-lasting"; INV_EVERYDAY -> "🍳 Everyday"; else -> "All" } }, { filter = it })
         }
         if (groups.isEmpty()) {
             item(key = "empty") {
@@ -464,7 +485,6 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.unitValue().leftLabel(state.stock(item.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (line.low) Text("· running low", style = MaterialTheme.typography.bodySmall, color = statusColor(StockStatus.LOW))
                                 }
                             }
                             Text(line.worthMinor?.let { Money.format(it, currency) } ?: "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,

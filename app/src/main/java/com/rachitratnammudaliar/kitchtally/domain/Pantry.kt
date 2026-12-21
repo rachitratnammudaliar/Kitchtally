@@ -158,6 +158,10 @@ data class Entry(
     val valueMinor: Long? = null,
     /** A use logged before "Start new week" was tapped, on the same day: kept in stock, left out of the new week. */
     val uncounted: Boolean = false,
+    /** For USED: thrown away (expired, went bad), not eaten. Takes from stock; kept out of what you used. */
+    val thrown: Boolean = false,
+    /** Why it was thrown away: "Expired", "Went bad"... Empty if not said. */
+    val reason: String = "",
 ) {
     /** The day this entry counts on the Weekly tab: purchases may be moved to next week. */
     val weekDate: LocalDate get() = if (type == EventType.BOUGHT) countsFrom ?: date else date
@@ -641,9 +645,9 @@ object Pantry {
             // A long-used item finished later still has days in this week, so it may count here with nothing logged.
             val spreadHere = if (isLong(id) && !isStock(id)) 0L else spendBetween(entries, from, end)
             if (inWeek.isEmpty() && spreadHere == 0L) return@mapNotNull null
-            val used = inWeek.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted }.sumOf { it.quantity }
+            val used = inWeek.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted && !it.thrown }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED && !it.uncounted }.sumOf { it.quantity }
-            val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT }
+            val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT && !it.uncounted }
             // What you spend is what you use up: the amount used times the average price paid per unit.
             // Long-lasting things stay with Budget and are counted when bought.
             val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else spreadHere
@@ -683,7 +687,7 @@ object Pantry {
     /** What was used on [day], item by item, with what it was worth (the average price paid for what was used). */
     fun usedOn(day: LocalDate, entriesByItem: Map<Long, List<Entry>>): List<UsedLine> =
         entriesByItem.mapNotNull { (id, entries) ->
-            val quantity = entries.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted && it.date == day }.sumOf { it.quantity }
+            val quantity = entries.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted && !it.thrown && it.date == day }.sumOf { it.quantity }
             if (quantity <= 0.0) null else UsedLine(id, Qty.round(quantity), spendBetween(entries, day, day))
         }.sortedByDescending { it.worthMinor }
 

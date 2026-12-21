@@ -71,3 +71,21 @@ object Inventory {
             .sortedByDescending { (_, l) -> l.sumOf { it.worthMinor ?: 0L } }
             .map { (c, l) -> c to l.sortedByDescending { it.worthMinor ?: -1L } }
 }
+
+/** One thing thrown away: what, how much, roughly what it was worth, and why. */
+data class Thrown(val itemId: Long, val entryId: Long, val date: LocalDate, val quantity: Double, val valueMinor: Long?, val reason: String)
+
+/** Food and things thrown away (expired, went bad), kept apart from what you used. */
+object Waste {
+    val reasons = listOf("Expired", "Went bad", "Spilled or broke", "Other")
+
+    fun between(entriesByItem: Map<Long, List<Entry>>, from: LocalDate, to: LocalDate): List<Thrown> =
+        entriesByItem.flatMap { (id, entries) ->
+            entries.filter { it.thrown && !it.date.isBefore(from) && !it.date.isAfter(to) }.map { e ->
+                // Worth at the average you paid (or what free things were worth).
+                Thrown(id, e.id, e.date, e.quantity, Inventory.worthMinor(entries, e.quantity), e.reason)
+            }
+        }.sortedByDescending { it.date }
+
+    fun totalMinor(lines: List<Thrown>): Long = lines.sumOf { it.valueMinor ?: 0L }
+}

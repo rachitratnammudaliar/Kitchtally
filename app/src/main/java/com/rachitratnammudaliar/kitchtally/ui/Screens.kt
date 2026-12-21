@@ -37,6 +37,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
@@ -380,9 +383,9 @@ private fun MainTabs(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var logOpen by rememberSaveable { mutableStateOf(openLog != null) }
+    var logThrow by rememberSaveable { mutableStateOf(false) }
     var heard by rememberSaveable { mutableStateOf(openLog?.trim().orEmpty()) }
     var voiceMissing by rememberSaveable { mutableStateOf(false) }
-    val listen = rememberVoiceInput(onHeard = { heard = it; voiceMissing = false; logOpen = true }, onUnavailable = { voiceMissing = true; logOpen = true })
     var buyOpen by rememberSaveable { mutableStateOf(false) }
     var buyPreset by rememberSaveable { mutableStateOf(0L) }
     var buyCode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -398,7 +401,6 @@ private fun MainTabs(
         val a = action ?: return@LaunchedEffect
         if (state == null) return@LaunchedEffect
         when {
-            a == "voice" -> listen()
             a == "log" -> logOpen = true
             a == "buyany" -> openBuy(null)
             a == "trip" -> { tripFree = false; tripOpen = true }
@@ -448,7 +450,7 @@ private fun MainTabs(
         ShopTripDialog(vm, state, currency, snackbar, today, startFree = tripFree) { tripOpen = false; tripFree = false }
     }
     if (logOpen && state != null) {
-        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = listen, onDismiss = { logOpen = false; heard = ""; voiceMissing = false })
+        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = null, startThrow = logThrow, onDismiss = { logOpen = false; logThrow = false; heard = ""; voiceMissing = false })
     }
     if (cooking && state != null) {
         CookDialog(state, onDismiss = { cooking = false }) { chosen, shared ->
@@ -473,10 +475,6 @@ private fun MainTabs(
                     )
                 },
                 actions = {
-                    if (tab == "pantry" || tab == "week") {
-                        IconButton(onClick = listen) { Text("🎤", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Say it" }) }
-                        IconButton(onClick = { heard = ""; logOpen = true }) { Text("⚡", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Quick log" }) }
-                    }
                     if (tab == "shopping" && state != null && toBuy + state.notes.size > 0) {
                         IconButton(onClick = {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shoppingText(state, today))
@@ -547,7 +545,7 @@ private fun MainTabs(
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (tab) {
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
-            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier)
+            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true }, onQuickLog = { heard = ""; logThrow = false; logOpen = true })
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
             "inventory" -> InventoryScreen(s, today, currency, onOpen, modifier)
             else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn, currency)
@@ -587,12 +585,16 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🔎  To buy: start typing and your saved items show up with their pictures. Tap one to add it, instead of making a new note.")
+                    Text("🗑️  Thrown away (expired, went bad) has its own section on Weekly with what it cost you, apart from what you used. Tap + Log there.")
+                    Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included. Filter it by Everyday or Long-lasting.")
+                    Text("🧱  New Pantry: square tiles with each item's picture and what's left. Tap for everything, hold to change the amount. ⋮ switches between Available, Out of stock and All items.")
+                    Text("🧹  Simpler: the mic and ⚡ buttons are gone. Spending is on Weekly only, and this week starts from zero.")
                     Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
                     Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
                     Text("🧾  Shop trip: log a whole receipt in one go and check it against the receipt total.")
                     Text("📷  Scan barcodes: link a product once, then scanning opens it. Works offline.")
                     Text("🏷️  On sale: deal prices don't change the usual price. Ticking To buy shows what's left of your weekly budget.")
-                    Text("🏠  The widget has 🎤 and ⚡ buttons to log without opening the app.")
                 }
             },
             confirmButton = { TextButton(onClick = { showNew = false; vm.markWhatsNewSeen() }) { Text("Got it") } },
@@ -636,8 +638,7 @@ private fun PantryList(
             filter == EXPIRING_CHIP -> daysToExpiry(item)?.let { it <= 7 } == true
             filter == LONG_GROUP -> state.isLong(item.id)
             active != null -> item.category.equals(active, ignoreCase = true)
-            // Toothpaste and the like have their own chip, so the main list stays about food.
-            else -> query.isNotEmpty() || !state.isLong(item.id)
+            else -> true
         }
     }
     // What you have: running low first, then what expires soonest, then A to Z.
@@ -647,38 +648,14 @@ private fun PantryList(
     val outOfStock = filtered.filter { state.stock(it.id) <= 0 }.sortedBy { it.name.lowercase() }
     val showStrips = filter.isEmpty() && query.isEmpty()
     val expiringSoon = state.items.filter { state.stock(it.id) > 0 && daysToExpiry(it)?.let { d -> d <= 7 } == true }.sortedBy { daysToExpiry(it) }
-    val chipOptions = listOf("", LOW_CHIP, EXPIRING_CHIP, LONG_GROUP) + categories
-    val chipLabel = { key: String ->
-        when (key) {
-            "" -> "All"
-            LOW_CHIP -> "⚠️ Running low"
-            EXPIRING_CHIP -> "⏳ Expiring soon"
-            LONG_GROUP -> "🪥 Long-lasting"
-            else -> "${Categories.emojiFor(key)} $key"
-        }
-    }
     val rowFor: @Composable (Item) -> Unit = { row ->
-        ItemRow(
+        ItemTile(
             item = row,
-            state = state,
-            today = today,
+            left = state.stock(row.id),
+            status = if (isLow(row)) Pantry.status(state.entries(row.id), row.counting(), today) else StockStatus.OK,
+            expiringSoon = daysToExpiry(row)?.let { it <= 3 } == true,
             onClick = { onOpen(row.id) },
-            onUse = {
-                vm.use(row, shared = false) { eventId, amount ->
-                    scope.undoSnackbar(snackbar, "Used ${row.unitValue().label(amount)} of ${row.name}") { vm.undo(eventId) }
-                }
-            },
-            onShare = {
-                vm.use(row, shared = true) { eventId, amount ->
-                    scope.undoSnackbar(snackbar, "Shared ${row.unitValue().label(amount)} of ${row.name}") { vm.undo(eventId) }
-                }
-            },
-            onBuy = {
-                vm.quickBuy(state, row) { buy ->
-                    scope.undoSnackbar(snackbar, "Added ${row.unitValue().label(buy.amount)} of ${row.name}") { vm.undoBuy(buy) }
-                }
-            },
-            onAdjust = { adjusting = row.id },
+            onLongClick = { adjusting = row.id },
         )
     }
     val pager = rememberPagerState { 3 }
@@ -694,30 +671,37 @@ private fun PantryList(
 
     Column(modifier) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (query.isEmpty()) WeekNumbersCard(weekNumbers(state, weekStart), currency, big = false, onClick = { onTab("week") })
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it.take(40) },
                 placeholder = { Text("Search your pantry") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") } },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
+                        PantryViewMenu(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-            ChipRow(chipOptions, filter, chipLabel, { filter = it })
-            PagerTabs(listOf("Available", "Out of stock", "All items"), listOf(available.size, outList.size, everything.size), pager)
+            val pageNames = listOf("Available", "Out of stock", "All items")
+            val pageCounts = listOf(available.size, outList.size, everything.size)
+            PantryViewTitle(pageNames[pager.currentPage], pageCounts[pager.currentPage], pager.currentPage, 3)
         }
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(104.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (page) {
                     0 -> {
                         if (backupDue) {
-                            item(key = "backup") {
+                            item(key = "backup", span = { GridItemSpan(maxLineSpan) }) {
                                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("💾  Back up your pantry", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -731,7 +715,7 @@ private fun PantryList(
                             }
                         }
                         if (cookingOn) {
-                            item(key = "cook") {
+                            item(key = "cook", span = { GridItemSpan(maxLineSpan) }) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = onCook, modifier = Modifier.weight(1f)) { Text("🍳  Cook a meal") }
                                     OutlinedButton(onClick = onAgenda, modifier = Modifier.weight(1f)) { Text("📅  Week agenda") }
@@ -739,7 +723,7 @@ private fun PantryList(
                             }
                         }
                         if (showStrips && expiringSoon.isNotEmpty()) {
-                            item(key = "coming-up") {
+                            item(key = "coming-up", span = { GridItemSpan(maxLineSpan) }) {
                                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("⏳  Use first", style = MaterialTheme.typography.titleSmall)
@@ -756,7 +740,7 @@ private fun PantryList(
                                                 }
                                                 if (left < 0) {
                                                     TextButton(onClick = {
-                                                        vm.throwAway(it0.id, state.stock(it0.id)) { eventId ->
+                                                        vm.throwAway(it0.id, state.stock(it0.id), "Expired") { eventId ->
                                                             scope.undoSnackbar(snackbar, "Threw away ${it0.name}") { vm.undo(eventId) }
                                                         }
                                                     }) { Text("Threw away") }
@@ -768,25 +752,25 @@ private fun PantryList(
                             }
                         }
                         if (available.isEmpty()) {
-                            item(key = "no-available") { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing available right now") }
+                            item(key = "no-available", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing available right now") }
                         }
                         available.forEach { row -> item(key = "a-${row.id}") { rowFor(row) } }
                     }
                     1 -> {
-                        if (outList.isEmpty()) item(key = "no-out") { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing is out of stock") }
+                        if (outList.isEmpty()) item(key = "no-out", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing is out of stock") }
                         outList.forEach { row -> item(key = "o-${row.id}") { rowFor(row) } }
                     }
                     else -> {
-                        if (everything.isEmpty()) item(key = "no-all") { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing here") }
+                        if (everything.isEmpty()) item(key = "no-all", span = { GridItemSpan(maxLineSpan) }) { EmptyPage(if (query.isNotEmpty()) "Nothing matches \"$query\"" else "Nothing here") }
                         typeOrder.forEach { type ->
                             val rows = everythingByType[type].orEmpty().sortedBy { it.name.lowercase() }
                             if (rows.isNotEmpty()) {
-                                item(key = "t-$type") { SectionTitle("${Categories.emojiFor(type)}  $type · ${rows.size}") }
+                                item(key = "t-$type", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("${Categories.emojiFor(type)}  $type · ${rows.size}") }
                                 rows.forEach { row -> item(key = "all-${row.id}") { rowFor(row) } }
                             }
                         }
                         if (notNeeded.isNotEmpty()) {
-                            item(key = "t-not-needed") { SectionTitle("🚫  Not needed again · ${notNeeded.size}") }
+                            item(key = "t-not-needed", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("🚫  Not needed again · ${notNeeded.size}") }
                             notNeeded.forEach { row -> item(key = "nn-${row.id}") { rowFor(row) } }
                         }
                     }
@@ -1005,6 +989,41 @@ private fun ShoppingList(
                 trailingIcon = { IconButton(onClick = { add() }, enabled = newText.isNotBlank()) { Icon(Icons.Default.Add, contentDescription = "Add") } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Your saved items first, with their pictures, so typing "mil" adds your Milk and not a new note.
+            val typed = newText.trim()
+            if (typed.isNotEmpty()) {
+                val matches = state.items.filter { it.name.contains(typed, ignoreCase = true) }
+                    .sortedWith(compareBy({ !it.name.startsWith(typed, ignoreCase = true) }, { it.name.lowercase() })).take(5)
+                Card(Modifier.fillMaxWidth().padding(top = 6.dp), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        matches.forEach { m ->
+                            val onList = m.id in list.map { it.id }
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = !onList) {
+                                    vm.addNote(m.name, state)
+                                    newText = ""
+                                    scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar("${m.name} added to To buy") }
+                                }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ItemImage(m.name, m.photoFile, size = 36.dp, category = m.category)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(if (onList) "On the list" else "+ Add", style = MaterialTheme.typography.labelLarge, color = if (onList) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        if (matches.none { it.name.equals(typed, ignoreCase = true) }) {
+                            Row(Modifier.fillMaxWidth().clickable { add() }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("📝", modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+                                Text("Add $typed as a note", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             BuyShortcuts(onBought = onBoughtElse, onTrip = onTrip, onScan = onScan, onFree = onFree)
         }
@@ -1291,8 +1310,9 @@ private fun SectionTitle(text: String) {
 /* ============================ Weekly summary ============================ */
 
 @Composable
-private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier) {
+private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}, onQuickLog: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    var removingThrown by rememberSaveable { mutableLongStateOf(0L) }
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var editing by rememberSaveable { mutableLongStateOf(0L) }
     var editingLog by rememberSaveable { mutableLongStateOf(0L) }
@@ -1312,7 +1332,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val weekBought = state.events
         .filter { it.type == "BOUGHT" && it.toEntry().weekDate.let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
         .sortedByDescending { it.createdAt }
-    val thrownAway = state.events.filter { it.note == "Threw away" && LocalDate.ofEpochDay(it.epochDay).let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
+    val waste = com.rachitratnammudaliar.kitchtally.domain.Waste.between(state.entriesByItem, start, start.plusDays(6))
     val startedText = if (offset == 0L && state.weekCutoffMs > 0) {
         val moment = java.time.Instant.ofEpochMilli(state.weekCutoffMs).atZone(java.time.ZoneId.systemDefault())
         "Counting from " + moment.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + moment.format(clock)
@@ -1354,6 +1374,15 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             confirmButton = { TextButton(onClick = { showBought = false }) { Text("Close") } },
         )
     }
+    if (removingThrown != 0L) {
+        AlertDialog(
+            onDismissRequest = { removingThrown = 0L },
+            title = { Text("Not thrown away?") },
+            text = { Text("Remove this and put it back in your stock.") },
+            confirmButton = { TextButton(onClick = { vm.undo(removingThrown); removingThrown = 0L }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { removingThrown = 0L }) { Text("Keep") } },
+        )
+    }
     state.quickLogs.firstOrNull { it.id == editingLog }?.let { log ->
         EditQuickLogDialog(
             log, currency,
@@ -1392,32 +1421,58 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
         item(key = "money") {
             WeekNumbersCard(numbers, currency, big = true, onSpent = { showBought = true })
         }
-        if (weekLogs.isNotEmpty()) {
-            item(key = "extras-title") {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Text("Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(Money.format(numbers.extrasMinor, currency), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        item(key = "extras-title") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("🍽️ Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (weekLogs.isEmpty()) "Meals outside or snacks that aren't items" else "${Money.format(numbers.extrasMinor, currency)} this week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (offset == 0L) TextButton(onClick = onQuickLog) { Text("+ Log") }
             }
-            weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
-        } else if (offset == 0L) {
-            item(key = "extras-hint") { Hint("Ate out or had a snack that isn't in your pantry? Tap ⚡ at the top, or 🎤 and say it.") }
         }
+        weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
         item(key = "review") {
             val top = week.spentByCategory.entries.maxByOrNull { it.value }
             val lines = buildList {
                 if (top != null) add("${Categories.emojiFor(top.key)} Most used: ${top.key}, worth ${Money.format(top.value, currency)}")
                 if (week.cravingMinor > 0) add("🍫 Cravings: ${Money.format(week.cravingMinor, currency)}")
-                if (thrownAway.isNotEmpty()) {
-                    val names = thrownAway.mapNotNull { state.item(it.itemId)?.name }.distinct()
-                    add("🗑️ Thrown away: " + names.take(3).joinToString(", ") + if (names.size > 3) " and ${names.size - 3} more" else "")
-                }
             }
             if (lines.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Your week in short", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+        }
+        item(key = "waste-title") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("🗑️ Thrown away", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (waste.isNotEmpty()) Text("About ${Money.format(com.rachitratnammudaliar.kitchtally.domain.Waste.totalMinor(waste), currency)} lost this week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (offset == 0L) TextButton(onClick = onThrow) { Text("+ Log") }
+            }
+        }
+        if (waste.isEmpty()) {
+            item(key = "waste-empty") { Hint("Nothing thrown away. Expired or went bad? Tap + Log, or say \"the milk expired\".") }
+        }
+        waste.forEach { t ->
+            val thing = state.item(t.itemId) ?: return@forEach
+            item(key = "w-${t.entryId}") {
+                Card(onClick = { removingThrown = t.entryId }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f))) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ItemImage(thing.name, thing.photoFile, size = 36.dp, category = thing.category)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(thing.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                listOf(thing.unitValue().label(t.quantity), t.reason, t.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(t.valueMinor?.let { Money.format(it, currency) } ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     }
                 }
             }

@@ -94,6 +94,7 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 **Weekly** (seven days from the day you choose, Monday by default)
 - **Two numbers on top**, also on Pantry: Spent this week (groceries plus quick logs; tap to see every purchase) and Items used
 - Your quick logs, with Edit and Delete
+- **🗑️ Thrown away:** what you threw out and why (Expired, Went bad...), with what it cost you, kept apart from what you used
 - What the things you used are worth, by category, and an optional budget
 - **Your week in short:** what you used most, cravings and what you threw away
 - **Start new week or month** from the ⋮ menu. From the exact moment you tap it, what you used earlier that day stops counting in the new week
