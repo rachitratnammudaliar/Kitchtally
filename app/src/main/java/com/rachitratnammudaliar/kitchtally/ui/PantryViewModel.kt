@@ -302,10 +302,12 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Logs everything left of an item as thrown away (a use, with a note), and returns its id so it can be undone. */
-    fun throwAway(itemId: Long, quantity: Double, onLogged: (Long) -> Unit = {}) {
+    fun throwAway(itemId: Long, quantity: Double, reason: String = "", onLogged: (Long) -> Unit = {}) {
+        if (quantity <= 0) return
         viewModelScope.launch {
+            val note = if (reason.isBlank()) com.rachitratnammudaliar.kitchtally.data.THREW_AWAY else "${com.rachitratnammudaliar.kitchtally.data.THREW_AWAY} · ${reason.trim().take(30)}"
             val id = dao.insert(
-                Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = quantity, note = "Threw away"),
+                Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = quantity, note = note),
             )
             onLogged(id)
         }

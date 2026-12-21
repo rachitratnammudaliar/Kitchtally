@@ -165,7 +165,11 @@ fun Event.typeValue(): EventType = EventType.fromName(type)
 
 fun Event.date(): LocalDate = LocalDate.ofEpochDay(epochDay)
 
-fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale, free, valueMinor)
+fun Event.toEntry(): Entry = Entry(typeValue(), date(), quantity, priceMinor, shop, countsFromDay?.let { LocalDate.ofEpochDay(it) }, craving, expiryDay.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }, id, createdAt, onSale, free, valueMinor,
+    thrown = type == "USED" && note.startsWith(THREW_AWAY), reason = if (type == "USED" && note.startsWith(THREW_AWAY)) note.removePrefix(THREW_AWAY).removePrefix(" · ").trim() else "")
+
+/** The note on a use that was thrown away, optionally followed by " · reason". */
+const val THREW_AWAY = "Threw away"
 
 @Dao
 interface PantryDao {

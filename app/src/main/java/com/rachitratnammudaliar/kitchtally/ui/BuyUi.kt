@@ -291,6 +291,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     var addingItem by rememberSaveable { mutableStateOf(0L) }
     var addingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var find by rememberSaveable { mutableStateOf("") }
     var free by rememberSaveable { mutableStateOf(startFree) }
     val scan = rememberBarcodeScan(state, snackbar) { s ->
         when (s) {
@@ -344,11 +345,53 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                         Text("Where did you shop?", style = MaterialTheme.typography.labelLarge)
                         ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shop, ignoreCase = true) }, { it }, { shop = if (it.equals(shop, ignoreCase = true)) "" else it })
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { addingItem = 0L; addingCode = null; adding = true }, modifier = Modifier.weight(1f)) { Text("+ Add item") }
-                        OutlinedButton(onClick = scan, modifier = Modifier.weight(1f)) { Text("📷 Scan") }
+                    // Search your saved items right here; tap one to enter how many and what it cost (or is worth).
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = find, onValueChange = { find = it.take(40) }, label = { Text("Search your items to add") },
+                            singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = scan) { Text("📷", modifier = Modifier.semantics { contentDescription = "Scan barcode" }) }
                     }
-                    if (lines.isEmpty()) Hint(if (free) "Add each thing with how many. Its worth is optional: leave it empty if you don't know." else "Add each thing from your receipt with what it cost. Same item twice adds up.")
+                    val term = find.trim()
+                    if (term.isEmpty()) {
+                        val usual = UsualBuys.ids(state.entriesByItem, today).mapNotNull { state.item(it) }
+                        if (usual.isNotEmpty()) ChipRow(usual, null, { "${Categories.emojiFor(it.category)} ${it.name}" }, { addingItem = it.id; addingCode = null; adding = true })
+                    } else {
+                        val matches = state.items.filter { it.name.contains(term, ignoreCase = true) }
+                            .sortedWith(compareBy({ !it.name.startsWith(term, ignoreCase = true) }, { it.name.lowercase() })).take(6)
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                matches.forEach { m ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { find = ""; addingItem = m.id; addingCode = null; adding = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        ItemImage(m.name, m.photoFile, size = 36.dp, category = m.category)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Text("+ Add", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                if (matches.none { it.name.equals(term, ignoreCase = true) }) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            find = ""
+                                            vm.createItem(term) { id -> addingItem = id; addingCode = null; adding = true }
+                                        }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("✨", modifier = Modifier.width(48.dp))
+                                        Text("Add $term as a new item", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (lines.isEmpty()) Hint(if (free) "Search each thing above, then enter how many and roughly what it's worth (optional)." else "Search each thing from your receipt above, then enter how many and what it cost. Same item twice adds up.")
                     lines.forEach { line ->
                         val it = state.item(line.itemId) ?: return@forEach
                         TripRow(it, line, currency, free) { lines = lines.filterNot { l -> l.itemId == line.itemId } }

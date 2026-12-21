@@ -380,6 +380,7 @@ private fun MainTabs(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var logOpen by rememberSaveable { mutableStateOf(openLog != null) }
+    var logThrow by rememberSaveable { mutableStateOf(false) }
     var heard by rememberSaveable { mutableStateOf(openLog?.trim().orEmpty()) }
     var voiceMissing by rememberSaveable { mutableStateOf(false) }
     val listen = rememberVoiceInput(onHeard = { heard = it; voiceMissing = false; logOpen = true }, onUnavailable = { voiceMissing = true; logOpen = true })
@@ -448,7 +449,7 @@ private fun MainTabs(
         ShopTripDialog(vm, state, currency, snackbar, today, startFree = tripFree) { tripOpen = false; tripFree = false }
     }
     if (logOpen && state != null) {
-        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = listen, onDismiss = { logOpen = false; heard = ""; voiceMissing = false })
+        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = listen, startThrow = logThrow, onDismiss = { logOpen = false; logThrow = false; heard = ""; voiceMissing = false })
     }
     if (cooking && state != null) {
         CookDialog(state, onDismiss = { cooking = false }) { chosen, shared ->
@@ -547,7 +548,7 @@ private fun MainTabs(
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (tab) {
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
-            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier)
+            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true })
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
             "inventory" -> InventoryScreen(s, today, currency, onOpen, modifier)
             else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn, currency)
@@ -587,6 +588,9 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🔎  To buy: start typing and your saved items show up with their pictures. Tap one to add it, instead of making a new note.")
+                    Text("🗑️  Thrown away (expired, went bad) now has its own section on Weekly with what it cost you, apart from what you used.")
+                    Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included.")
                     Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
                     Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
                     Text("🧾  Shop trip: log a whole receipt in one go and check it against the receipt total.")
@@ -756,7 +760,7 @@ private fun PantryList(
                                                 }
                                                 if (left < 0) {
                                                     TextButton(onClick = {
-                                                        vm.throwAway(it0.id, state.stock(it0.id)) { eventId ->
+                                                        vm.throwAway(it0.id, state.stock(it0.id), "Expired") { eventId ->
                                                             scope.undoSnackbar(snackbar, "Threw away ${it0.name}") { vm.undo(eventId) }
                                                         }
                                                     }) { Text("Threw away") }
@@ -1005,6 +1009,41 @@ private fun ShoppingList(
                 trailingIcon = { IconButton(onClick = { add() }, enabled = newText.isNotBlank()) { Icon(Icons.Default.Add, contentDescription = "Add") } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Your saved items first, with their pictures, so typing "mil" adds your Milk and not a new note.
+            val typed = newText.trim()
+            if (typed.isNotEmpty()) {
+                val matches = state.items.filter { it.name.contains(typed, ignoreCase = true) }
+                    .sortedWith(compareBy({ !it.name.startsWith(typed, ignoreCase = true) }, { it.name.lowercase() })).take(5)
+                Card(Modifier.fillMaxWidth().padding(top = 6.dp), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        matches.forEach { m ->
+                            val onList = m.id in list.map { it.id }
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = !onList) {
+                                    vm.addNote(m.name, state)
+                                    newText = ""
+                                    scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar("${m.name} added to To buy") }
+                                }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ItemImage(m.name, m.photoFile, size = 36.dp, category = m.category)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(if (onList) "On the list" else "+ Add", style = MaterialTheme.typography.labelLarge, color = if (onList) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        if (matches.none { it.name.equals(typed, ignoreCase = true) }) {
+                            Row(Modifier.fillMaxWidth().clickable { add() }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("📝", modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+                                Text("Add $typed as a note", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             BuyShortcuts(onBought = onBoughtElse, onTrip = onTrip, onScan = onScan, onFree = onFree)
         }
@@ -1291,8 +1330,9 @@ private fun SectionTitle(text: String) {
 /* ============================ Weekly summary ============================ */
 
 @Composable
-private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier) {
+private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    var removingThrown by rememberSaveable { mutableLongStateOf(0L) }
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var editing by rememberSaveable { mutableLongStateOf(0L) }
     var editingLog by rememberSaveable { mutableLongStateOf(0L) }
@@ -1312,7 +1352,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val weekBought = state.events
         .filter { it.type == "BOUGHT" && it.toEntry().weekDate.let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
         .sortedByDescending { it.createdAt }
-    val thrownAway = state.events.filter { it.note == "Threw away" && LocalDate.ofEpochDay(it.epochDay).let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
+    val waste = com.rachitratnammudaliar.kitchtally.domain.Waste.between(state.entriesByItem, start, start.plusDays(6))
     val startedText = if (offset == 0L && state.weekCutoffMs > 0) {
         val moment = java.time.Instant.ofEpochMilli(state.weekCutoffMs).atZone(java.time.ZoneId.systemDefault())
         "Counting from " + moment.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + moment.format(clock)
@@ -1352,6 +1392,15 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 }
             },
             confirmButton = { TextButton(onClick = { showBought = false }) { Text("Close") } },
+        )
+    }
+    if (removingThrown != 0L) {
+        AlertDialog(
+            onDismissRequest = { removingThrown = 0L },
+            title = { Text("Not thrown away?") },
+            text = { Text("Remove this and put it back in your stock.") },
+            confirmButton = { TextButton(onClick = { vm.undo(removingThrown); removingThrown = 0L }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { removingThrown = 0L }) { Text("Keep") } },
         )
     }
     state.quickLogs.firstOrNull { it.id == editingLog }?.let { log ->
@@ -1408,16 +1457,43 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             val lines = buildList {
                 if (top != null) add("${Categories.emojiFor(top.key)} Most used: ${top.key}, worth ${Money.format(top.value, currency)}")
                 if (week.cravingMinor > 0) add("🍫 Cravings: ${Money.format(week.cravingMinor, currency)}")
-                if (thrownAway.isNotEmpty()) {
-                    val names = thrownAway.mapNotNull { state.item(it.itemId)?.name }.distinct()
-                    add("🗑️ Thrown away: " + names.take(3).joinToString(", ") + if (names.size > 3) " and ${names.size - 3} more" else "")
-                }
             }
             if (lines.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Your week in short", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+        }
+        item(key = "waste-title") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("🗑️ Thrown away", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (waste.isNotEmpty()) Text("About ${Money.format(com.rachitratnammudaliar.kitchtally.domain.Waste.totalMinor(waste), currency)} lost this week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (offset == 0L) TextButton(onClick = onThrow) { Text("+ Log") }
+            }
+        }
+        if (waste.isEmpty()) {
+            item(key = "waste-empty") { Hint("Nothing thrown away. Expired or went bad? Tap + Log, or say \"the milk expired\".") }
+        }
+        waste.forEach { t ->
+            val thing = state.item(t.itemId) ?: return@forEach
+            item(key = "w-${t.entryId}") {
+                Card(onClick = { removingThrown = t.entryId }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f))) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ItemImage(thing.name, thing.photoFile, size = 36.dp, category = thing.category)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(thing.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                listOf(thing.unitValue().label(t.quantity), t.reason, t.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(t.valueMinor?.let { Money.format(it, currency) } ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     }
                 }
             }

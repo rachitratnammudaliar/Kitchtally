@@ -11,6 +11,9 @@ sealed class Heard {
     /** Bought a pantry item. */
     data class Buy(val itemId: Long, val amount: Double?, val priceMinor: Long?, val free: Boolean = false) : Heard()
 
+    /** Thrown away (expired, went bad). [amount] null = all that's left. */
+    data class Throw(val itemId: Long, val amount: Double?, val reason: String) : Heard()
+
     /** Something that isn't a pantry item: a meal outside, a snack. */
     data class Quick(val priceMinor: Long?, val tag: QuickTag, val note: String) : Heard()
 }
@@ -25,6 +28,7 @@ data class VoiceItem(val id: Long, val name: String, val unit: QtyUnit)
 object Voice {
     private val buyWords = setOf("bought", "buy", "buying", "got", "purchased", "purchase", "picked", "shopped", "restocked")
     private val useWords = setOf("ate", "eat", "eaten", "eating", "used", "use", "using", "had", "have", "drank", "drink", "finished", "cooked", "consumed", "took", "made")
+    private val throwWords = listOf("threw away", "threw out", "thrown away", "thrown out", "throw away", "throw out", "binned", "in the bin", "expired", "spoiled", "spoilt", "rotten", "went bad", "gone bad", "went off", "mouldy", "moldy", "wasted")
     private val freeWords = listOf("for free", "free", "gift", "gifted", "given", "left me", "gave me", "got given")
     private val shareWords = setOf("shared", "share", "sharing", "gave", "friends", "friend")
     private val outWords = listOf(
@@ -40,7 +44,7 @@ object Voice {
     )
     private val filler = setOf(
         "i", "i've", "ive", "just", "today", "now", "some", "the", "a", "an", "of", "for", "and", "for", "at", "my", "me", "with", "it", "was", "on",
-        "log", "add", "please", "euro", "euros", "eur", "cents", "cent", "paid", "free",
+        "log", "add", "please", "euro", "euros", "eur", "cents", "cent", "paid", "free", "threw", "away",
     ) + useWords + buyWords
 
     fun parse(text: String, items: List<VoiceItem>): Heard? {
@@ -65,6 +69,15 @@ object Voice {
         val clearlyOutside = listOf("outside", "restaurant", "cafe", "café", "canteen", "takeaway", "take away", "delivery", "wolt", "eating out", "ate out").any { contains(s, it) }
 
         val match = if (clearlyOutside) null else findItem(s, wordSet, items)
+        // "threw away 2 eggs", "the milk expired": out of stock, not eaten.
+        if (match != null && throwWords.any { contains(s, it) }) {
+            val reason = when {
+                listOf("expired").any { contains(s, it) } -> "Expired"
+                listOf("spoiled", "spoilt", "rotten", "went bad", "gone bad", "went off", "mouldy", "moldy").any { contains(s, it) } -> "Went bad"
+                else -> ""
+            }
+            return Heard.Throw(match.id, amountFor(s, match), reason)
+        }
         // "got 5 noodles for free", "friends left me 2 rice": stock in, nothing spent.
         if (match != null && freeWords.any { contains(s, it) }) return Heard.Buy(match.id, amountFor(s, match), null, free = true)
         if (match != null && !(price != null && using && !buying)) {

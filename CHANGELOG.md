@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.29.0
+
+Android first; iPhone follows.
+
+- **To buy finds your saved items:** start typing and your own items show up with their pictures and what's left. Tap one to put it on the list. Only something new becomes a note
+- **Gifts and shop trips search right on the screen:** type, tap the item, enter how many and what it cost or is worth. No extra steps
+- **Inventory:** one clear total, the estimated value of everything at home. Gifts are counted in it, with no separate line
+- **Thrown away:** its own section on Weekly, with the reason (Expired, Went bad, Spilled or broke) and roughly what it cost you. It no longer counts as something you used. Log it from Weekly › + Log, from ⚡ › 🗑️ Thrown, or say "the milk expired". Tap one to take it back
+
 ## 1.28.0
 
 Android first; iPhone follows.

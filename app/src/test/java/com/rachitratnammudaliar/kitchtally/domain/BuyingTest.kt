@@ -104,3 +104,22 @@ class BuyingTest {
         assertEquals(emptyList<Long>(), UsualBuys.ids(mapOf(9L to listOf(Entry(EventType.BOUGHT, d, 1.0, null, free = true))), d))
     }
 }
+
+class WasteTest {
+    private val d = LocalDate.of(2026, 12, 21)
+
+    @Test fun thrownIsWasteNotUse() {
+        val e = listOf(
+            Entry(EventType.BOUGHT, d.minusDays(5), 10.0, 300),
+            Entry(EventType.USED, d, 2.0, id = 7, thrown = true, reason = "Expired"),
+            Entry(EventType.USED, d, 3.0),
+        )
+        val m = mapOf(1L to e)
+        val waste = Waste.between(m, d.minusDays(6), d)
+        assertEquals(listOf(Thrown(1, 7, d, 2.0, 60, "Expired")), waste)
+        assertEquals(60L, Waste.totalMinor(waste))
+        val week = Pantry.week(d.minusDays(6), m, isLong = { false }, isStock = { false }, categoryOf = { "Other" })
+        assertEquals(3.0, week.items.single().used, 0.0)
+        assertEquals(5.0, Pantry.stock(e), 0.0)
+    }
+}

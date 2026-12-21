@@ -206,7 +206,7 @@ fi
 
 echo "== 11. Inventory: total worth, groups, filters"
 open_app inventory
-check "Everything at home is worth" "Inventory hero shows"
+check "Estimated value of everything at home" "Inventory hero shows"
 check "Long-lasting" "Long-lasting split shows"
 check "everyday" "Everyday split shows"
 check "Basmati rice" "Rice is listed"
@@ -392,8 +392,7 @@ echo "== 24. Shop trip with receipt check"
 open_app trip
 check "Shop trip" "Trip screen opens"
 tap "Lidl"
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Eggs"
 tap "Eggs" last
 tap "How many"
@@ -401,8 +400,7 @@ type_text "10"
 tap "Price paid"
 type_text "2.89"
 tap "Add" last
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Milk"
 tap "Milk" last
 tap "Price paid"
@@ -437,16 +435,14 @@ check "Log something" "Widget Quick log opens the log box"
 echo "== 26. Got for free: many things at once, nothing spent"
 open_app free
 check "Got for free" "Free mode opens"
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Instant"
 tap "Instant noodles" last
 check "Worth about" "Asks what it's worth, not a price"
 tap "How many"
 type_text "5"
 tap "Add" last
-tap "+ Add item"
-tap "Search your items"
+tap "Search your items to add"
 type_text "Ketchup"
 tap "as a new item"
 sleep 2
@@ -460,7 +456,7 @@ shot 40-free-trip
 tap "Save"
 sleep 2
 open_app inventory
-check "got for free" "Inventory mentions free things"
+check_not "got for free" "Inventory shows one total, no separate free line"
 check_scroll "Ketchup" "Ketchup is in Inventory"
 shot 41-inventory-free
 open_app "item:16"
@@ -474,6 +470,32 @@ tap "Log it"
 open_app "item:10"
 check_scroll "free" "Eggs history shows the free one"
 shot 43-eggs-free
+
+echo "== 28. To buy: typing finds your saved items (with their pictures)"
+open_app shopping
+tap "Add something to buy"
+type_text "Sunflo"
+check "Sunflower oil" "Saved item suggested"
+check "as a note" "Can still add as a note"
+shot 44-tobuy-suggest
+tap "Sunflower oil" last
+check "added to To buy" "Saved item added to To buy"
+check_scroll "Sunflower oil" "Sunflower oil is on the list"
+
+echo "== 29. Thrown away has its own section"
+open_app "log:the milk expired"
+check "Thrown away: Milk" "Voice understands expired"
+check "Expired" "Reason picked"
+tap "Log it"
+open_app week
+check_scroll "Thrown away" "Weekly has Thrown away"
+check_scroll "Expired" "Shows why"
+check "lost this week" "Shows what was lost"
+shot 45-weekly-thrown
+tap "+ Log"
+check "Why?" "Log opens straight on Thrown"
+shot 46-throw-dialog
+tap "Cancel"
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
