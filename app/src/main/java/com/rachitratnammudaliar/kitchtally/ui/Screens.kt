@@ -606,7 +606,7 @@ private fun PantryList(
     addMany?.let { k ->
         AddManyDialog(vm, kitNames, snackbar, startKit = k) { addMany = null }
     }
-    if (aiFix) AiFixDialog(vm, state, kitNames, snackbar) { aiFix = false }
+    if (aiFix) AiFixDialog(vm, state, kitNames, snackbar, scope) { aiFix = false }
     var showNew by remember { mutableStateOf(vm.shouldShowWhatsNew()) }
     if (showNew) {
         AlertDialog(

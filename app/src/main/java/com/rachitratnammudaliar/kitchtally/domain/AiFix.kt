@@ -81,18 +81,18 @@ object AiFix {
         return parse(text).map { (src, c) ->
             if (c == null) return@map Step(src, null, null, src, "Not understood")
             when (c) {
-                is Command.SetAmount -> find(c.item).let { (n, p) -> Step(src, c, n, "$n: set to ${fmt(c.amount)}", p ?: if (c.amount < 0) "Amount can't be below 0" else null) }
-                is Command.Used -> find(c.item).let { (n, p) -> Step(src, c, n, "$n: used ${fmt(c.amount)}", p) }
-                is Command.Rename -> find(c.item).let { (n, p) ->
+                is Command.SetAmount -> find(c.item).let { (found, p) -> val n = found ?: c.item; Step(src, c, found, "$n: set to ${fmt(c.amount)}", p ?: if (c.amount < 0) "Amount can't be below 0" else null) }
+                is Command.Used -> find(c.item).let { (found, p) -> val n = found ?: c.item; Step(src, c, found, "$n: used ${fmt(c.amount)}", p) }
+                is Command.Rename -> find(c.item).let { (found, p) -> val n = found ?: c.item;
                     val clash = live.any { it.equals(c.newName, true) && !it.equals(n, true) }
                     if (p == null && !clash) { live.remove(n); live.add(c.newName) }
-                    Step(src, c, n, "Rename $n to ${c.newName}", p ?: if (clash) "There's already an item called ${c.newName}" else null)
+                    Step(src, c, found, "Rename $n to ${c.newName}", p ?: if (clash) "There's already an item called ${c.newName}" else null)
                 }
-                is Command.Category -> find(c.item).let { (n, p) -> Step(src, c, n, "$n: type ${c.category}", p) }
-                is Command.Note -> find(c.item).let { (n, p) -> Step(src, c, n, "$n: note \"${c.text.take(40)}\"", p) }
-                is Command.PutInKit -> find(c.item).let { (n, p) ->
+                is Command.Category -> find(c.item).let { (found, p) -> val n = found ?: c.item; Step(src, c, found, "$n: type ${c.category}", p) }
+                is Command.Note -> find(c.item).let { (found, p) -> val n = found ?: c.item; Step(src, c, found, "$n: note \"${c.text.take(40)}\"", p) }
+                is Command.PutInKit -> find(c.item).let { (found, p) -> val n = found ?: c.item;
                     if (p == null && c.kit.isNotEmpty() && liveKits.none { it.equals(c.kit, true) }) liveKits.add(c.kit)
-                    Step(src, c, n, if (c.kit.isEmpty()) "Take $n out of its kit" else "Put $n in ${c.kit}", p)
+                    Step(src, c, found, if (c.kit.isEmpty()) "Take $n out of its kit" else "Put $n in ${c.kit}", p)
                 }
                 is Command.KitValue -> Step(
                     src, c, null, "${c.kit} is worth ${Money.format(c.minor, "EUR")}",
@@ -103,10 +103,10 @@ object AiFix {
                     if (!clash) { live.add(c.line.name); if (liveKits.none { it.equals(c.kit, true) }) liveKits.add(c.kit) }
                     Step(src, c, null, "Add ${c.line.name} (${fmt(c.line.amount)}) to ${c.kit}", if (clash) "There's already an item called ${c.line.name}: use KIT to move it" else null)
                 }
-                is Command.Hide -> find(c.item).let { (n, p) -> Step(src, c, n, if (c.hidden) "Hide $n from Pantry" else "Show $n on Pantry", p) }
-                is Command.Delete -> find(c.item).let { (n, p) ->
+                is Command.Hide -> find(c.item).let { (found, p) -> val n = found ?: c.item; Step(src, c, found, if (c.hidden) "Hide $n from Pantry" else "Show $n on Pantry", p) }
+                is Command.Delete -> find(c.item).let { (found, p) -> val n = found ?: c.item;
                     if (p == null) live.remove(n)
-                    Step(src, c, n, "Delete $n and its history", p)
+                    Step(src, c, found, "Delete $n and its history", p)
                 }
             }
         }

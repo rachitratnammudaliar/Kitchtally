@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
  * check each change, then apply. Nothing leaves your phone unless you paste it somewhere yourself.
  */
 @Composable
-fun AiFixDialog(vm: PantryViewModel, state: PantryState, kits: List<String>, snackbar: SnackbarHostState, onDismiss: () -> Unit) {
+fun AiFixDialog(vm: PantryViewModel, state: PantryState, kits: List<String>, snackbar: SnackbarHostState, outerScope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var text by rememberSaveable { mutableStateOf("") }
@@ -85,7 +85,7 @@ fun AiFixDialog(vm: PantryViewModel, state: PantryState, kits: List<String>, sna
                     Text("Fix with AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Button(enabled = chosen.isNotEmpty(), onClick = {
                         vm.applyFix(state, chosen) { n ->
-                            scope.launch { snackbar.showSnackbar("$n change${if (n == 1) "" else "s"} made") }
+                            outerScope.launch { snackbar.showSnackbar("$n change${if (n == 1) "" else "s"} made") }
                         }
                         onDismiss()
                     }) { Text("Apply ${chosen.size}") }
