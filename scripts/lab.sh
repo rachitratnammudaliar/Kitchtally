@@ -429,7 +429,7 @@ shot 37-ticked
 open_app "buy:6:0"
 check_scroll "On sale" "Purchase screen has On sale"
 open_app log
-check "Log something" "Widget Quick log opens the log box"
+check "Quick log" "Quick log box opens"
 
 echo "== 26. Got for free: many things at once, nothing spent"
 open_app free
