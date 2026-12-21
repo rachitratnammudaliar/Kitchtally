@@ -647,7 +647,7 @@ object Pantry {
             if (inWeek.isEmpty() && spreadHere == 0L) return@mapNotNull null
             val used = inWeek.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted && !it.thrown }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED && !it.uncounted }.sumOf { it.quantity }
-            val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT }
+            val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT && !it.uncounted }
             // What you spend is what you use up: the amount used times the average price paid per unit.
             // Long-lasting things stay with Budget and are counted when bought.
             val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else spreadHere

@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rachitratnammudaliar.kitchtally.data.Item
 import com.rachitratnammudaliar.kitchtally.data.QuickLog
 import com.rachitratnammudaliar.kitchtally.data.counting
+import com.rachitratnammudaliar.kitchtally.data.toExtra
 import com.rachitratnammudaliar.kitchtally.data.unitValue
 import com.rachitratnammudaliar.kitchtally.domain.Categories
 import com.rachitratnammudaliar.kitchtally.domain.Extras
@@ -91,7 +92,11 @@ fun rememberWeekStart(vm: PantryViewModel, today: LocalDate, offset: Long = 0): 
 fun weekNumbers(state: PantryState, start: LocalDate): WeekNumbers {
     val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
     val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
-    val extras = Extras.between(state.extras, maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start, start.plusDays(6))
+    val from = maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start
+    // Quick logs made before "Start new week" on that day belong to the old week.
+    val cutoff = state.weekCutoffMs
+    val logs = state.quickLogs.filter { q -> !(cutoff > 0 && q.createdAt < cutoff && java.time.LocalDate.ofEpochDay(q.epochDay) == from) }.map { it.toExtra() }
+    val extras = Extras.between(logs, from, start.plusDays(6))
     return WeekNumbers(start, week.boughtMinor, Extras.totalMinor(extras), week.itemsUsed, extras.size)
 }
 
@@ -168,7 +173,7 @@ fun LogDialog(
     snackbar: SnackbarHostState,
     heard: String,
     voiceMissing: Boolean,
-    onMic: () -> Unit,
+    onMic: (() -> Unit)?,
     startThrow: Boolean = false,
     onDismiss: () -> Unit,
 ) {
@@ -252,26 +257,26 @@ fun LogDialog(
             val keyboard = LocalSoftwareKeyboardController.current
             SideEffect { hideKeyboard.value = { focus.clearFocus(); keyboard?.hide() } }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                if (onMic != null) OutlinedTextField(
                     value = said,
                     onValueChange = { said = it.take(120) },
                     placeholder = { Text("Say or type: ate 2 eggs") },
-                    trailingIcon = { IconButton(onClick = onMic) { Text("🎤", modifier = Modifier.semantics { contentDescription = "Say it" }) } },
+                    trailingIcon = { IconButton(onClick = { onMic() }) { Text("🎤", modifier = Modifier.semantics { contentDescription = "Say it" }) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { fill(said) }),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (voiceMissing) Hint("Voice typing isn't set up on this phone. Type it instead, or turn on Google voice typing in your keyboard settings.", error = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onMic != null && voiceMissing) Hint("Voice typing isn't set up on this phone. Type it instead, or turn on Google voice typing in your keyboard settings.", error = true)
+                if (onMic != null) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (understood.isNotEmpty()) "Understood: $understood. Check it below." else "Fill in the boxes below, or say it and they fill in themselves.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     )
                     if (said.isNotBlank()) TextButton(onClick = { fill(said) }) { Text("Fill in") }
                 }
-                HorizontalDivider()
+                if (onMic != null) HorizontalDivider()
                 ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
                 if (kind == LogKind.QUICK) {
                     Text("For food that isn't in your pantry: a meal outside, a snack. It's never added as an item.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -415,7 +420,7 @@ fun QuickLogRow(log: QuickLog, currency: String, onClick: () -> Unit) {
 
 private const val INV_ALL = ""
 private const val INV_LONG = "long"
-private const val INV_LOW = "low"
+private const val INV_EVERYDAY = "everyday"
 
 /** Everything you have at home and what it's worth, by type. */
 @Composable
@@ -428,7 +433,7 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
     val summary = Inventory.summary(all)
     val shown = when (filter) {
         INV_LONG -> all.filter { it.long }
-        INV_LOW -> all.filter { it.low }
+        INV_EVERYDAY -> all.filter { !it.long }
         else -> all
     }
     val groups = Inventory.byCategory(shown)
@@ -444,14 +449,14 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                     Spacer(Modifier.padding(top = 4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(Money.format(summary.longMinor, currency), "Long-lasting", Modifier.weight(1f)) { filter = INV_LONG }
-                        StatTile(Money.format(summary.everydayMinor, currency), "Food & everyday", Modifier.weight(1f)) { filter = INV_ALL }
+                        StatTile(Money.format(summary.everydayMinor, currency), "Everyday", Modifier.weight(1f)) { filter = INV_EVERYDAY }
                     }
                     if (summary.unpriced > 0) Text("${summary.unpriced} without a price aren't counted. Tap one, open its purchase and add what it's worth.", style = MaterialTheme.typography.bodySmall, color = on)
                 }
             }
         }
         item(key = "chips") {
-            ChipRow(listOf(INV_ALL, INV_LONG, INV_LOW), filter, { when (it) { INV_LONG -> "🪥 Long-lasting"; INV_LOW -> "⚠️ Running low"; else -> "All" } }, { filter = it })
+            ChipRow(listOf(INV_ALL, INV_EVERYDAY, INV_LONG), filter, { when (it) { INV_LONG -> "🪥 Long-lasting"; INV_EVERYDAY -> "🍳 Everyday"; else -> "All" } }, { filter = it })
         }
         if (groups.isEmpty()) {
             item(key = "empty") {
@@ -479,7 +484,6 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.unitValue().leftLabel(state.stock(item.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (line.low) Text("· running low", style = MaterialTheme.typography.bodySmall, color = statusColor(StockStatus.LOW))
                                 }
                             }
                             Text(line.worthMinor?.let { Money.format(it, currency) } ?: "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,

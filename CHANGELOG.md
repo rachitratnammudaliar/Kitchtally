@@ -7,7 +7,10 @@ Android first; iPhone follows.
 - **To buy finds your saved items:** start typing and your own items show up with their pictures and what's left. Tap one to put it on the list. Only something new becomes a note
 - **Gifts and shop trips search right on the screen:** type, tap the item, enter how many and what it cost or is worth. No extra steps
 - **Inventory:** one clear total, the estimated value of everything at home. Gifts are counted in it, with no separate line
-- **Thrown away:** its own section on Weekly, with the reason (Expired, Went bad, Spilled or broke) and roughly what it cost you. It no longer counts as something you used. Log it from Weekly › + Log, from ⚡ › 🗑️ Thrown, or say "the milk expired". Tap one to take it back
+- **Inventory filters:** All, Everyday and Long-lasting, so you can see the whole inventory or each half
+- **Simpler:** the 🎤 and ⚡ buttons are gone from the top bar and the widget. Log a meal outside from Weekly › Quick logs › + Log
+- **Spending:** Spent this week is no longer on the home screen (it's on Weekly), and this week's spending starts again from zero with this update
+- **Thrown away:** its own section on Weekly, with the reason (Expired, Went bad, Spilled or broke) and roughly what it cost you. It no longer counts as something you used. Log it from Weekly › Thrown away › + Log. Tap one to take it back
 
 ## 1.28.0
 

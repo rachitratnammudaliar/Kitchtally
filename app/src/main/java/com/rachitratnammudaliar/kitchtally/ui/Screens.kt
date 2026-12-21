@@ -383,7 +383,6 @@ private fun MainTabs(
     var logThrow by rememberSaveable { mutableStateOf(false) }
     var heard by rememberSaveable { mutableStateOf(openLog?.trim().orEmpty()) }
     var voiceMissing by rememberSaveable { mutableStateOf(false) }
-    val listen = rememberVoiceInput(onHeard = { heard = it; voiceMissing = false; logOpen = true }, onUnavailable = { voiceMissing = true; logOpen = true })
     var buyOpen by rememberSaveable { mutableStateOf(false) }
     var buyPreset by rememberSaveable { mutableStateOf(0L) }
     var buyCode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -399,7 +398,6 @@ private fun MainTabs(
         val a = action ?: return@LaunchedEffect
         if (state == null) return@LaunchedEffect
         when {
-            a == "voice" -> listen()
             a == "log" -> logOpen = true
             a == "buyany" -> openBuy(null)
             a == "trip" -> { tripFree = false; tripOpen = true }
@@ -449,7 +447,7 @@ private fun MainTabs(
         ShopTripDialog(vm, state, currency, snackbar, today, startFree = tripFree) { tripOpen = false; tripFree = false }
     }
     if (logOpen && state != null) {
-        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = listen, startThrow = logThrow, onDismiss = { logOpen = false; logThrow = false; heard = ""; voiceMissing = false })
+        LogDialog(vm, state, currency, snackbar, heard, voiceMissing, onMic = null, startThrow = logThrow, onDismiss = { logOpen = false; logThrow = false; heard = ""; voiceMissing = false })
     }
     if (cooking && state != null) {
         CookDialog(state, onDismiss = { cooking = false }) { chosen, shared ->
@@ -474,10 +472,6 @@ private fun MainTabs(
                     )
                 },
                 actions = {
-                    if (tab == "pantry" || tab == "week") {
-                        IconButton(onClick = listen) { Text("🎤", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Say it" }) }
-                        IconButton(onClick = { heard = ""; logOpen = true }) { Text("⚡", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Quick log" }) }
-                    }
                     if (tab == "shopping" && state != null && toBuy + state.notes.size > 0) {
                         IconButton(onClick = {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shoppingText(state, today))
@@ -548,7 +542,7 @@ private fun MainTabs(
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (tab) {
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
-            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true })
+            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true }, onQuickLog = { heard = ""; logThrow = false; logOpen = true })
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
             "inventory" -> InventoryScreen(s, today, currency, onOpen, modifier)
             else -> PantryList(vm, s, today, snackbar, onOpen, onAdd, onTab, { cooking = true }, onSettings, onAgenda, onPlan, modifier, openAdjust, cookingOn, currency)
@@ -589,8 +583,9 @@ private fun PantryList(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("🔎  To buy: start typing and your saved items show up with their pictures. Tap one to add it, instead of making a new note.")
-                    Text("🗑️  Thrown away (expired, went bad) now has its own section on Weekly with what it cost you, apart from what you used.")
-                    Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included.")
+                    Text("🗑️  Thrown away (expired, went bad) has its own section on Weekly with what it cost you, apart from what you used. Tap + Log there.")
+                    Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included. Filter it by Everyday or Long-lasting.")
+                    Text("🧹  Simpler: the mic and ⚡ buttons are gone. Spending is on Weekly only, and this week starts from zero.")
                     Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
                     Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
                     Text("🧾  Shop trip: log a whole receipt in one go and check it against the receipt total.")
@@ -698,7 +693,6 @@ private fun PantryList(
 
     Column(modifier) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (query.isEmpty()) WeekNumbersCard(weekNumbers(state, weekStart), currency, big = false, onClick = { onTab("week") })
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it.take(40) },
@@ -1330,7 +1324,7 @@ private fun SectionTitle(text: String) {
 /* ============================ Weekly summary ============================ */
 
 @Composable
-private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}) {
+private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}, onQuickLog: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var removingThrown by rememberSaveable { mutableLongStateOf(0L) }
     var offset by rememberSaveable { mutableLongStateOf(0L) }
@@ -1441,17 +1435,16 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
         item(key = "money") {
             WeekNumbersCard(numbers, currency, big = true, onSpent = { showBought = true })
         }
-        if (weekLogs.isNotEmpty()) {
-            item(key = "extras-title") {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Text("Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(Money.format(numbers.extrasMinor, currency), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        item(key = "extras-title") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("🍽️ Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (weekLogs.isEmpty()) "Meals outside or snacks that aren't items" else "${Money.format(numbers.extrasMinor, currency)} this week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (offset == 0L) TextButton(onClick = onQuickLog) { Text("+ Log") }
             }
-            weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
-        } else if (offset == 0L) {
-            item(key = "extras-hint") { Hint("Ate out or had a snack that isn't in your pantry? Tap ⚡ at the top, or 🎤 and say it.") }
         }
+        weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
         item(key = "review") {
             val top = week.spentByCategory.entries.maxByOrNull { it.value }
             val lines = buildList {
