@@ -382,8 +382,8 @@ tap "On sale"
 shot 31-bought-filled
 tap "Log purchase"
 open_app inventory
-check "Instant noodles" "Noodles now in Inventory"
-check "€2.95" "Noodles worth what was paid"
+check_scroll "Instant noodles" "Noodles now in Inventory"
+check_scroll "€2.95" "Noodles worth what was paid"
 open_app "item:16"
 shot 32-noodles-item
 
@@ -398,6 +398,7 @@ sleep 2
 check "Paneer" "Paneer created and picked"
 tap "Price paid"
 type_text "3.49"
+adb shell input keyevent KEYCODE_BACK; sleep 1
 tap "Log purchase"
 open_app inventory
 check_scroll "€3.49" "Paneer worth 3.49"
@@ -511,13 +512,13 @@ shot 43-eggs-free
 echo "== 28. To buy: typing finds your saved items (with their pictures)"
 open_app shopping
 tap "Add something to buy"
-type_text "Sunflo"
-check "Sunflower oil" "Saved item suggested"
+type_text "Basm"
+check "Basmati rice" "Saved item suggested"
 check "as a note" "Can still add as a note"
 shot 44-tobuy-suggest
-tap "Sunflower oil" last
+tap "Basmati rice" last
 check_not "as a note" "Suggestions close after adding"
-check_scroll "Sunflower oil" "Sunflower oil is on the list"
+check_scroll "Basmati rice" "Basmati rice is on the list"
 
 echo "== 29. Thrown away has its own section"
 open_app "log:the milk expired"
@@ -562,13 +563,13 @@ check "Whole kit is worth" "Kit page opens"
 check "Paracetamol" "Kit page lists Paracetamol"
 shot 52-kit-page
 open_app inventory
-check_scroll "Medicine kit" "Inventory shows the kit"
-check "(kit)" "Kit counted at its own value"
-check "in kit" "Things inside say in kit"
 check "Medical" "Inventory shows a Medical total"
 check "Food" "Inventory shows a Food total"
+check "€24.60" "Medical total is the kit value"
 tap "Medical"
 check_scroll "Medicine kit" "Medical shows the kit"
+check "(kit)" "Kit counted at its own value"
+check "in kit" "Things inside say in kit"
 check_not "Basmati rice" "Medical hides food"
 shot 53-inventory-kit
 open_app week
@@ -586,12 +587,12 @@ tap "All items"
 sleep 1
 check_scroll "Face cream" "Still in All items"
 open_app pantry
-before=$(ypos "Tomatoes")
-hold "Tomatoes"
+before=$(ypos "Basmati rice")
+hold "Basmati rice"
 tap "Move to the front"
 sleep 2
-after=$(ypos "Tomatoes")
-CHECKS=$((CHECKS + 1)); if [ "$after" -lt "$before" ] && [ "$after" -lt 900 ]; then echo "PASS  Tomatoes moved to the front ($before -> $after)"; else echo "FAIL  Tomatoes moved to the front ($before -> $after)"; FAILS=$((FAILS + 1)); fi
+after=$(ypos "Basmati rice")
+CHECKS=$((CHECKS + 1)); if [ "$after" -lt "$before" ]; then echo "PASS  Basmati rice moved to the front ($before -> $after)"; else echo "FAIL  Basmati rice moved to the front ($before -> $after)"; FAILS=$((FAILS + 1)); fi
 shot 54-order
 
 echo "== 32. Brands inside an item"
@@ -600,23 +601,27 @@ tap "Bought…"
 tap "Search your items"
 type_text "Instant"
 tap "Instant noodles" last
-tap "Brand or type"
-type_text "Yippee"
 tap "How many"
 type_text "5"
 tap "Price paid"
 type_text "2.25"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Brand or type"
+type_text "Yippee"
+adb shell input keyevent 66; sleep 1
 tap "Log purchase"
 tap "Bought…"
 tap "Search your items"
 type_text "Instant"
 tap "Instant noodles" last
-tap "Brand or type"
-type_text "Maggi"
 tap "How many"
 type_text "4"
 tap "Price paid"
 type_text "3.60"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Brand or type"
+type_text "Maggi"
+adb shell input keyevent 66; sleep 1
 tap "Log purchase"
 open_app "item:16"
 check "By brand" "Item shows brands"

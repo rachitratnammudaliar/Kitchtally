@@ -135,7 +135,20 @@ fun AddManyDialog(vm: PantryViewModel, kits: List<String>, snackbar: SnackbarHos
     val valueBad = value.isNotBlank() && valueMinor == null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add many") },
+        // Add all sits at the top, so the keyboard never hides it.
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Add many", modifier = Modifier.weight(1f))
+                Button(enabled = lines.isNotEmpty() && !valueBad, onClick = {
+                    val k = kit.trim()
+                    vm.addKit(k, category, lines) { n ->
+                        scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar("Added $n thing${if (n == 1) "" else "s"}${if (k.isNotEmpty()) " to $k" else ""}") }
+                    }
+                    if (k.isNotEmpty() && valueMinor != null) vm.setKitValue(k, valueMinor)
+                    onDismiss()
+                }) { Text("Add all") }
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = kit, onValueChange = { kit = it.take(30) }, label = { Text("Kit name (empty = no kit)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -157,16 +170,7 @@ fun AddManyDialog(vm: PantryViewModel, kits: List<String>, snackbar: SnackbarHos
                 Hint("Not counted as spending: it's what you already have.")
             }
         },
-        confirmButton = {
-            TextButton(enabled = lines.isNotEmpty() && !valueBad, onClick = {
-                val k = kit.trim()
-                vm.addKit(k, category, lines) { n ->
-                    scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar("Added $n thing${if (n == 1) "" else "s"}${if (k.isNotEmpty()) " to $k" else ""}") }
-                }
-                if (k.isNotEmpty() && valueMinor != null) vm.setKitValue(k, valueMinor)
-                onDismiss()
-            }) { Text("Add all") }
-        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
