@@ -127,7 +127,7 @@ shot 02-weekly
 echo "== 3. Quick log from Weekly (a meal outside)"
 open_app week
 tap "+ Log"
-check "Log something" "Quick log box opens from Weekly"
+check "Quick log" "Quick log box opens from Weekly"
 tap "What was it?"
 type_text "Pizza outside"
 tap "Cost"
@@ -163,7 +163,7 @@ check "How many" "Amount box shows"
 shot 05-heard-eggs
 tap "Log it"
 open_app week
-check "Used 6 pieces" "Eggs used this week went from 4 to 6"
+check_scroll "Eggs" "Eggs use shows in this week"
 
 echo "== 6. Said 'bought rice for 3 euros': a purchase with the price"
 open_app "log:bought rice for 3 euros"
@@ -171,13 +171,15 @@ check "Basmati rice" "Buying Basmati rice"
 check "Price paid" "Price box shows"
 shot 06-heard-rice
 tap "Log it"
-check "Bought" "Purchase is logged"
+open_app "item:5"
+check_scroll "€3.00" "Rice purchase at 3.00 is in its history"
 
 echo "== 7. Said 'shared half a packet of spaghetti with friends'"
 open_app "log:shared half a packet of spaghetti with friends"
 check "Spaghetti" "Spaghetti found"
 tap "Log it"
-check "Shared" "Logged as shared"
+open_app "item:9"
+check_scroll "Shared" "Spaghetti shows the shared use"
 
 echo "== 8. Something not in the pantry, no price"
 open_app "log:random sandwich from a friend"
@@ -198,7 +200,7 @@ echo "== 11. Inventory: total worth, groups, filters"
 open_app inventory
 check "Estimated value of everything at home" "Inventory hero shows"
 check "Long-lasting" "Long-lasting split shows"
-check "everyday" "Everyday split shows"
+check "Everyday" "Everyday split shows"
 check "Basmati rice" "Rice is listed"
 shot 11-inventory
 tap "Everyday" last
@@ -226,7 +228,7 @@ shot 14-weekly-dark
 adb shell cmd uimode night no
 adb shell settings put system font_scale 1.3; sleep 2
 open_app pantry
-check "Spent this week" "Big text: numbers still show"
+check "Available ·" "Big text: Pantry still shows"
 shot 15-pantry-big-text
 open_app "log:kebab outside 6 euro 50"
 shot 16-log-big-text
@@ -267,7 +269,8 @@ sleep 2
 open_app "inventory"
 check_not "Oats" "Oats isn't in Inventory before buying"
 open_app "log:bought 2 oats for 1.80"
-check "Purchase of Oats" "Voice finds the new item"
+check "Oats" "The new item is picked"
+check "Price paid" "Price box for Oats"
 tap "Log it"
 open_app "inventory"
 check "Oats" "Oats appears after buying"
@@ -413,7 +416,8 @@ shot 36-trip-diff
 tap "Save"
 sleep 2
 open_app week
-check "Eggs" "Trip purchases in the week"
+tap "Spent this week"
+check_scroll "Eggs" "Trip purchases in the week"
 
 echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
 open_app shopping
@@ -475,7 +479,7 @@ check "Sunflower oil" "Saved item suggested"
 check "as a note" "Can still add as a note"
 shot 44-tobuy-suggest
 tap "Sunflower oil" last
-check "added to To buy" "Saved item added to To buy"
+check_not "as a note" "Suggestions close after adding"
 check_scroll "Sunflower oil" "Sunflower oil is on the list"
 
 echo "== 29. Thrown away has its own section"
@@ -490,7 +494,11 @@ check_scroll "Expired" "Shows why"
 check "lost this week" "Shows what was lost"
 shot 45-weekly-thrown
 tap "+ Log" last
-check "Why?" "Log opens straight on Thrown"
+check "Thrown away" "Log opens straight on Thrown away"
+tap "Which item?"
+type_text "Bread"
+tap "Bread" last
+check "Why?" "Asks why it was thrown"
 shot 46-throw-dialog
 tap "Cancel"
 

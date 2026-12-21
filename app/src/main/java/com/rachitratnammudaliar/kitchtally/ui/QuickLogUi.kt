@@ -251,7 +251,7 @@ fun LogDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Log something") },
+        title = { Text(if (onMic != null) "Log something" else when (kind) { LogKind.QUICK -> "Quick log"; LogKind.USE -> "Used"; LogKind.BUY -> "Bought"; LogKind.THROW -> "Thrown away" }) },
         text = {
             val focus = LocalFocusManager.current
             val keyboard = LocalSoftwareKeyboardController.current
@@ -277,7 +277,8 @@ fun LogDialog(
                     if (said.isNotBlank()) TextButton(onClick = { fill(said) }) { Text("Fill in") }
                 }
                 if (onMic != null) HorizontalDivider()
-                ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
+                // Opened from a section, it already knows what you're logging; the choice only shows for the general box.
+                if (onMic != null) ChipRow(LogKind.entries, kind, { it.label }, { kind = it })
                 if (kind == LogKind.QUICK) {
                     Text("For food that isn't in your pantry: a meal outside, a snack. It's never added as an item.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TagChips(tag) { tag = it }
