@@ -1442,7 +1442,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (offset == 0L) TextButton(onClick = onBuy) { Text("+ Log") }
+            if (offset == 0L) TextButton(onClick = onBuy) { Text("+ Add") }
             }
         }
         if (lists.bought.isEmpty()) item(key = "bought-empty") { Hint("Log a purchase from Shop or with + and it shows up here.") }

@@ -170,6 +170,7 @@ shot 02-weekly
 
 echo "== 3. Quick log from Weekly (a meal outside)"
 open_app week
+scroll_to "⚡ Quick logs"
 tap "+ Log"
 check "Quick log" "Quick log box opens from Weekly"
 tap "What was it?"
@@ -180,7 +181,7 @@ shot 03-quick-typed
 check "Log it" "Keyboard is out of the way of Log it"
 tap "Log it"
 open_app week
-check "Pizza outside" "Pizza shows on Weekly"
+check_scroll "Pizza outside" "Pizza shows on Weekly"
 shot 04-weekly-after-pizza
 
 echo "== 4. Edit a quick log, then delete and undo"
@@ -675,7 +676,10 @@ check_scroll "Consumed this week" "Consumed list title"
 check_scroll "Used " "Consumed rows say what was used"
 shot 58-weekly-lists
 open_app week
-check "+ Log" "Bought this week has + Log"
+check "+ Add" "Bought this week has + Add"
+tap "+ Add"
+check "Bought something" "+ Add opens Bought"
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 open_app "log:bought 1 packet instant noodles"
 check "Maggi" "Brand chips in the log box"
 tap "Maggi"
