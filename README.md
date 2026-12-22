@@ -97,13 +97,13 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - Brands inside an item, each with its own count and price; the app asks which one you used
 
 **Weekly** (seven days from the day you choose, Monday by default)
-- **Two numbers on top**, also on Pantry: Spent this week (groceries plus quick logs; tap to see every purchase) and Items used
+- **On top:** Spent this week (groceries plus quick logs) and Consumed this week (what the things you used were worth), each compared with last week
+- **🛒 Bought this week:** every purchase with amount, brand, day and price; free things at their worth. Tap one to fix or delete it
+- **🍽️ Consumed this week:** every item you used, with what it was worth at the price you paid
 - Your quick logs, with Edit and Delete
 - **🗑️ Thrown away:** what you threw out and why (Expired, Went bad...), with what it cost you, kept apart from what you used
-- What the things you used are worth, by category, and an optional budget
-- **Your week in short:** what you used most, cravings and what you threw away
+- An optional weekly and monthly budget
 - **Start new week or month** from the ⋮ menu. From the exact moment you tap it, what you used earlier that day stops counting in the new week
-- **Long-lasting things** (face cream, perfume, dishwashing liquid) have their own section, outside the weekly lists
 - Go back to any earlier week
 
 **Home screen widget** (Android): how many things are on your To buy list and what's almost out, with 🎤 and ⚡ buttons to log without opening the app. Tap it to open the list.

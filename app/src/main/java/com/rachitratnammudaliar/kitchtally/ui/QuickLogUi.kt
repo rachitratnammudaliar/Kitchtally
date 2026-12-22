@@ -75,8 +75,8 @@ import java.time.LocalDate
 
 /* ============================ This week's two numbers ============================ */
 
-/** Spent this week (groceries + quick logs) and how many things were used or eaten. */
-data class WeekNumbers(val start: LocalDate, val groceriesMinor: Long, val extrasMinor: Long, val itemsUsed: Int, val quickLogs: Int) {
+/** Spent this week (everything bought + quick logs), how many things were consumed and what they were worth. */
+data class WeekNumbers(val start: LocalDate, val groceriesMinor: Long, val extrasMinor: Long, val itemsUsed: Int, val quickLogs: Int, val consumedMinor: Long = 0) {
     val spentMinor: Long get() = groceriesMinor + extrasMinor
     val usedCount: Int get() = itemsUsed + quickLogs
 }
@@ -90,14 +90,13 @@ fun rememberWeekStart(vm: PantryViewModel, today: LocalDate, offset: Long = 0): 
 }
 
 fun weekNumbers(state: PantryState, start: LocalDate): WeekNumbers {
-    val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
-    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
+    val lists = com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh)
     val from = maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start
     // Quick logs made before "Start new week" on that day belong to the old week.
     val cutoff = state.weekCutoffMs
     val logs = state.quickLogs.filter { q -> !(cutoff > 0 && q.createdAt < cutoff && java.time.LocalDate.ofEpochDay(q.epochDay) == from) }.map { it.toExtra() }
     val extras = Extras.between(logs, from, start.plusDays(6))
-    return WeekNumbers(start, week.boughtMinor, Extras.totalMinor(extras), week.itemsUsed, extras.size)
+    return WeekNumbers(start, lists.paidMinor, Extras.totalMinor(extras), lists.used.size, extras.size, lists.usedWorthMinor)
 }
 
 /** The two numbers that matter, side by side. [big] on Weekly, compact on Pantry. */
@@ -129,6 +128,44 @@ fun WeekNumbersCard(n: WeekNumbers, currency: String, big: Boolean, modifier: Mo
             )
         }
       }
+    }
+}
+
+/** Weekly's top card: what you spent and what you consumed, each compared with last week. */
+@Composable
+fun WeekTotalsCard(n: WeekNumbers, last: WeekNumbers, currency: String) {
+    val c = MaterialTheme.colorScheme
+    val fmt = { m: Long -> Money.format(m, currency) }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = c.primaryContainer)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text("Spent this week", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
+                    Text(fmt(n.spentMinor), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
+                    com.rachitratnammudaliar.kitchtally.domain.WeekLists.compare(n.spentMinor, last.spentMinor, fmt)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Consumed this week", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryContainer)
+                    Text(fmt(n.consumedMinor), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
+                    com.rachitratnammudaliar.kitchtally.domain.WeekLists.compare(n.consumedMinor, last.consumedMinor, fmt)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer)
+                    }
+                }
+            }
+            val diff = n.groceriesMinor - n.consumedMinor
+            Text(
+                "Groceries ${fmt(n.groceriesMinor)} · Quick logs ${fmt(n.extrasMinor)}\n" +
+                    when {
+                        diff > 0 -> "${fmt(diff)} more bought than used: your stock grew"
+                        diff < 0 -> "${fmt(-diff)} more used than bought: eating from your stock"
+                        else -> "Bought and used the same"
+                    },
+                style = MaterialTheme.typography.bodySmall, color = c.onPrimaryContainer,
+            )
+        }
     }
 }
 
@@ -188,6 +225,7 @@ fun LogDialog(
     var shared by rememberSaveable { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
+    var brand by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf(QuickTag.EATING_OUT) }
     var note by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -290,7 +328,7 @@ fun LogDialog(
                         val matches = state.items.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }.take(6)
                         Column {
                             matches.forEach { m ->
-                                Row(Modifier.fillMaxWidth().clickable { itemId = m.id; picking = false; search = "" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clickable { itemId = m.id; picking = false; search = ""; brand = "" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("${Categories.emojiFor(m.category)}  ${m.name}", modifier = Modifier.weight(1f))
                                     Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -316,6 +354,18 @@ fun LogDialog(
                                 else -> "usual amount"
                             },
                         )
+                        val brands = com.rachitratnammudaliar.kitchtally.domain.Brands.names(state.entries(item.id))
+                        if (kind == LogKind.BUY || (kind == LogKind.USE && brands.isNotEmpty())) {
+                            if (brands.isNotEmpty()) {
+                                Text(if (kind == LogKind.USE) "Which one?" else "Brand", style = MaterialTheme.typography.labelLarge)
+                                ChipRow(brands, brands.firstOrNull { it.equals(brand, ignoreCase = true) }, { it }, { hideKeyboard.value(); brand = if (brand.equals(it, ignoreCase = true)) "" else it })
+                            }
+                            if (kind == LogKind.BUY) OutlinedTextField(
+                                value = brand, onValueChange = { brand = it.take(30) }, label = { Text("Brand or type (optional)") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { hideKeyboard.value() }),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         if (kind == LogKind.THROW) {
                             if (stock <= 0) Hint("None left to throw away.", error = true)
                             Text("Why?", style = MaterialTheme.typography.labelLarge)
@@ -344,12 +394,15 @@ fun LogDialog(
                 val done: (String, () -> Unit) -> Unit = { m, u -> scope.undoSnackbar(snackbar, m, u) }
                 when (kind) {
                     LogKind.QUICK -> vm.addQuickLog(priceMinor, tag, note, onDone = done)
-                    LogKind.USE -> item?.let { vm.useAmount(state, it, amountValue, shared, done) }
+                    LogKind.USE -> item?.let { thing ->
+                        if (brand.isNotBlank()) vm.useBrand(thing, brand, shared, amountValue) { id, q -> done("${if (shared) "Shared" else "Used"} ${thing.unitValue().label(q)} of ${thing.name} ($brand)") { vm.undo(id) } }
+                        else vm.useAmount(state, thing, amountValue, shared, done)
+                    }
                     LogKind.THROW -> item?.let { thing ->
                         val q = (amountValue ?: stock).coerceAtMost(stock)
                         vm.throwAway(thing.id, q, reason) { id -> scope.undoSnackbar(snackbar, "Threw away ${thing.unitValue().label(q)} of ${thing.name}") { vm.undo(id) } }
                     }
-                    LogKind.BUY -> item?.let { vm.buy(state, it, amountValue, priceMinor, null, false, free = free, valueMinor = if (free) priceMinor else null, onDone = done) }
+                    LogKind.BUY -> item?.let { vm.buy(state, it, amountValue, priceMinor, null, false, free = free, valueMinor = if (free) priceMinor else null, brand = brand, onDone = done) }
                 }
             }) { Text("Log it") }
         },

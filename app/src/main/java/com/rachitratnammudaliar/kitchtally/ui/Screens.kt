@@ -614,6 +614,8 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("📅  Weekly is simpler: what you spent and what you consumed (with its value) on top, then Bought this week and Consumed this week, item by item. Both compare with last week.")
+                    Text("🏷️  The + Log box asks for the brand too (Yippee, Maggi) when you log a purchase or a use.")
                     Text("🤖  Fix with AI: ⋮ › Fix with AI. Copy your pantry into Claude or ChatGPT, paste back the changes it writes, check them, Apply. Nothing leaves your phone on its own.")
                     Text("📊  Inventory totals by type now put your own categories in the right place (Health And Fitness counts as Medical).")
                     Text("💊  Kits: ⋮ › Add many, paste your whole list (one per line) and it becomes one kit tile, like Medicine kit. Give the kit one value for Inventory.")
@@ -1363,64 +1365,23 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var editing by rememberSaveable { mutableLongStateOf(0L) }
     var editingLog by rememberSaveable { mutableLongStateOf(0L) }
-    var showBought by rememberSaveable { mutableStateOf(false) }
     val monthAnchorDay by vm.monthAnchorDay.collectAsStateWithLifecycle()
     val budget by vm.budgetMinor.collectAsStateWithLifecycle()
     val weekFirst by vm.weekStartDay.collectAsStateWithLifecycle()
     val weekAnchor by vm.weekAnchorDay.collectAsStateWithLifecycle()
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
     val start = Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor).minusWeeks(offset)
-    val categoryOf: (Long) -> String = { id -> state.item(id)?.category ?: "Other" }
-    val week = Pantry.week(start, state.entriesByItem, isLong = { state.isLong(it) }, isStock = { state.isStock(it) }, categoryOf = categoryOf, freshFrom = state.weekFresh)
-    val used = week.items.filter { it.used > 0 }
+    val lists = com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh)
     val numbers = weekNumbers(state, start)
+    val lastNumbers = weekNumbers(state, start.minusWeeks(1))
     val weekLogs = state.quickLogs.filter { LocalDate.ofEpochDay(it.epochDay).let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
     val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-    val weekBought = state.events
-        .filter { it.type == "BOUGHT" && it.toEntry().weekDate.let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
-        .sortedByDescending { it.createdAt }
     val waste = com.rachitratnammudaliar.kitchtally.domain.Waste.between(state.entriesByItem, start, start.plusDays(6))
     val startedText = if (offset == 0L && state.weekCutoffMs > 0) {
         val moment = java.time.Instant.ofEpochMilli(state.weekCutoffMs).atZone(java.time.ZoneId.systemDefault())
         "Counting from " + moment.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + moment.format(clock)
     } else null
 
-    if (showBought) {
-        AlertDialog(
-            onDismissRequest = { showBought = false },
-            title = { Text("Bought this week") },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    if (weekBought.isEmpty() && weekLogs.isEmpty()) item { Text("Nothing bought yet this week.") }
-                    weekBought.forEach { e ->
-                        val thing = state.item(e.itemId) ?: return@forEach
-                        item(key = e.id) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable { showBought = false; editing = e.id }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(thing.name, style = MaterialTheme.typography.bodyLarge)
-                                    Text(thing.unitValue().label(e.quantity), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(e.priceMinor?.let { Money.format(it, currency) } ?: if (e.free) "🎁 free" else "no price", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                    if (weekLogs.isNotEmpty()) item(key = "logs-title") { Text("Quick logs", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
-                    weekLogs.forEach { log ->
-                        item(key = "log-${log.id}") {
-                            Row(Modifier.fillMaxWidth().clickable { showBought = false; editingLog = log.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${com.rachitratnammudaliar.kitchtally.domain.QuickTag.fromName(log.tag).emoji}  ${log.note.ifBlank { com.rachitratnammudaliar.kitchtally.domain.QuickTag.fromName(log.tag).label }}", modifier = Modifier.weight(1f))
-                                Text(log.amountMinor?.let { Money.format(it, currency) } ?: "no cost", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showBought = false }) { Text("Close") } },
-        )
-    }
     if (removingThrown != 0L) {
         AlertDialog(
             onDismissRequest = { removingThrown = 0L },
@@ -1466,33 +1427,68 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             }
         }
         item(key = "money") {
-            WeekNumbersCard(numbers, currency, big = true, onSpent = { showBought = true })
+            WeekTotalsCard(numbers, lastNumbers, currency)
+        }
+        item(key = "bought-title") {
+            Column(Modifier.padding(top = 6.dp)) {
+                Text("🛒 Bought this week", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (lists.bought.isEmpty()) "Nothing bought yet"
+                    else "${lists.bought.size} purchase${if (lists.bought.size == 1) "" else "s"} · paid ${Money.format(lists.paidMinor, currency)}" +
+                        if (lists.boughtWorthMinor != lists.paidMinor) " · worth ${Money.format(lists.boughtWorthMinor, currency)}" else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (lists.bought.isEmpty()) item(key = "bought-empty") { Hint("Log a purchase from Shop or with + and it shows up here.") }
+        lists.bought.forEach { b ->
+            val thing = state.item(b.itemId) ?: return@forEach
+            item(key = "b-${b.entryId}") {
+                val day = b.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                WeekRow(
+                    thing,
+                    listOf(thing.unitValue().label(b.quantity), b.brand, day).filter { it.isNotBlank() }.joinToString(" · "),
+                    when {
+                        b.free -> "🎁 " + (b.worthMinor?.let { Money.format(it, currency) } ?: "free")
+                        b.paidMinor != null -> Money.format(b.paidMinor, currency)
+                        else -> "no price"
+                    },
+                ) { if (b.entryId != 0L) editing = b.entryId else onOpen(thing.id) }
+            }
+        }
+        item(key = "used-title") {
+            Column(Modifier.padding(top = 6.dp)) {
+                Text("🍽️ Consumed this week", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (lists.used.isEmpty()) "Nothing used yet"
+                    else "${lists.used.size} item${if (lists.used.size == 1) "" else "s"} · worth ${Money.format(lists.usedWorthMinor, currency)}" +
+                        if (lists.usedUnpriced > 0) " · ${lists.usedUnpriced} without a price" else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (lists.used.isEmpty()) item(key = "used-empty") { Hint("Tap − on a tile or 🍳 Cook a meal when you use something.") }
+        lists.used.forEach { u ->
+            val thing = state.item(u.itemId) ?: return@forEach
+            val unit = thing.unitValue()
+            item(key = "u-${u.itemId}") {
+                WeekRow(
+                    thing,
+                    "Used ${unit.label(u.quantity)}" + (if (u.shared > 0) " (${unit.label(u.shared)} shared)" else "") + if (u.times > 1) " · ${u.times} times" else "",
+                    u.worthMinor?.let { Money.format(it, currency) } ?: "no price",
+                ) { onOpen(thing.id) }
+            }
         }
         item(key = "extras-title") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("🍽️ Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("⚡ Quick logs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(if (weekLogs.isEmpty()) "Meals outside or snacks that aren't items" else "${Money.format(numbers.extrasMinor, currency)} this week", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (offset == 0L) TextButton(onClick = onQuickLog) { Text("+ Log") }
             }
         }
         weekLogs.forEach { log -> item(key = "q-${log.id}") { QuickLogRow(log, currency) { editingLog = log.id } } }
-        item(key = "review") {
-            val top = week.spentByCategory.entries.maxByOrNull { it.value }
-            val lines = buildList {
-                if (top != null) add("${Categories.emojiFor(top.key)} Most used: ${top.key}, worth ${Money.format(top.value, currency)}")
-                if (week.cravingMinor > 0) add("🍫 Cravings: ${Money.format(week.cravingMinor, currency)}")
-            }
-            if (lines.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Your week in short", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    }
-                }
-            }
-        }
         item(key = "waste-title") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -1524,43 +1520,6 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 }
             }
         }
-        if (week.items.isEmpty() && week.longItems.isEmpty() && weekLogs.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    "Nothing used or bought this week. Tap − or 🍳 Cook a meal when you use something, and it shows up here.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        if (used.isNotEmpty()) {
-            item(key = "used-title") { SectionLabel("Used this week") }
-            used.forEach { w ->
-                val thing = state.item(w.itemId) ?: return@forEach
-                val unit = thing.unitValue()
-                item(key = "u-${w.itemId}") {
-                    WeekRow(thing, "Used ${unit.label(w.used)}" + if (w.shared > 0) " (${unit.label(w.shared)} shared)" else "", if (w.spentMinor > 0) Money.format(w.spentMinor, currency) else null) { onOpen(thing.id) }
-                }
-            }
-        }
-        if (week.longItems.isNotEmpty()) {
-            item(key = "long-title") { SectionLabel("Long-lasting things") }
-            week.longItems.forEach { w ->
-                val thing = state.item(w.itemId) ?: return@forEach
-                val text = if (w.bought > 0) "Bought ${thing.unitValue().label(w.bought)}" else "In use"
-                item(key = "l-${w.itemId}") {
-                    WeekRow(thing, text, if (w.spentMinor > 0) Money.format(w.spentMinor, currency) else null) { onOpen(thing.id) }
-                }
-            }
-            item(key = "long-hint") {
-                val monthLong = Pantry.month(today.withDayOfMonth(1), state.entriesByItem, isLong = { state.isLong(it) }, categoryOf = categoryOf).longMinor
-                Hint(
-                    "Face cream, perfume, dishwashing liquid and other things that last a month or more are kept out of the lists above." +
-                        if (monthLong > 0) " Spent on them this month: ${Money.format(monthLong, currency)}." else "",
-                )
-            }
-        }
         item(key = "spent") {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1582,21 +1541,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                         LinearProgressIndicator(progress = { (month.toFloat() / budget).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), gapSize = 0.dp, drawStopIndicator = {})
                         Hint(if (month <= budget) "${Money.format(budget - month, currency)} left this month" else "${Money.format(month - budget, currency)} over this month")
                     }
-                    if (week.spentByCategory.isNotEmpty()) {
-                        if (weeklyBudget > 0 || budget > 0) HorizontalDivider()
-                        SectionLabel("Used this week, by type")
-                        val max = week.spentByCategory.values.maxOrNull() ?: 1L
-                        week.spentByCategory.entries.sortedByDescending { it.value }.forEach { (category, minor) ->
-                            Column {
-                                Row {
-                                    Text("${Categories.emojiFor(category)}  $category", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                    Text(Money.format(minor, currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(progress = { minor.toFloat() / max }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), gapSize = 0.dp, drawStopIndicator = {})
-                            }
-                        }
-                    } else if (weeklyBudget == 0L && budget == 0L) {
+                    if (weeklyBudget == 0L && budget == 0L) {
                         Hint("Set a weekly or monthly budget in Settings to see how you are doing.")
                     }
                 }

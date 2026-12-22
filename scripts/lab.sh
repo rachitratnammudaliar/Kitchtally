@@ -158,7 +158,10 @@ check "Spent this week" "Weekly shows Spent this week"
 check "Quick logs" "Weekly lists quick logs"
 check "Kebab after class" "Sample kebab is listed"
 check "Groceries" "Spent splits groceries and quick logs"
-check "items from your pantry" "Items used shows the split"
+check "Consumed this week" "Weekly shows Consumed this week"
+check_scroll "Bought this week" "Weekly lists what was bought"
+check_not "Long-lasting things" "No long-lasting list on Weekly"
+check_not "Your week in short" "No week-in-short box"
 shot 02-weekly
 
 echo "== 3. Quick log from Weekly (a meal outside)"
@@ -454,7 +457,6 @@ shot 36-trip-diff
 tap "Save"
 sleep 2
 open_app week
-tap "Spent this week"
 check_scroll "Eggs" "Trip purchases in the week"
 
 echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
@@ -659,6 +661,25 @@ open_app pantry
 check_scroll "Long pasta" "Renamed item on Pantry"
 open_app "item:1"
 check "Bread" "Delete didn't happen without a tick"
+
+echo "== 34. Weekly: bought and consumed lists with values; brand in the log box"
+open_app week
+check "Consumed this week" "Consumed total on top"
+check_scroll "Consumed this week" "Consumed list title"
+check_scroll "Used " "Consumed rows say what was used"
+shot 58-weekly-lists
+open_app log
+tap "🛒 Bought"
+tap "Which item?"
+type_text "Instant"
+tap "Instant noodles"
+check "Maggi" "Brand chips in the log box"
+tap "Maggi"
+tap "Log it"
+sleep 2
+open_app week
+check_scroll "Maggi" "Bought row shows the brand"
+shot 59-weekly-brand
 
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   adb logcat -d | grep -B2 -A30 "FATAL EXCEPTION" | head -120 | tee "$OUT/crash.txt"
