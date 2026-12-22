@@ -31,6 +31,10 @@ check_scroll() {
   done
   echo "FAIL  $2 (looked for: $1)"; FAILS=$((FAILS + 1))
 }
+# Scrolls down until $1 is on screen (no check counted).
+scroll_to() {
+  for _ in 1 2 3 4 5 6; do has "$1" && return; adb shell input swipe 540 1700 540 900 400; sleep 1; done
+}
 check_not() {
   CHECKS=$((CHECKS + 1))
   if has "$1"; then echo "FAIL  $2 (still shows: $1)"; FAILS=$((FAILS + 1)); else echo "PASS  $2"; fi
@@ -180,6 +184,7 @@ check "Pizza outside" "Pizza shows on Weekly"
 shot 04-weekly-after-pizza
 
 echo "== 4. Edit a quick log, then delete and undo"
+scroll_to "Pizza outside"
 tap "Pizza outside"
 check "Save" "Edit box opens"
 tap "What was it?"
@@ -190,10 +195,11 @@ check "Pizza outside with Ali" "Edited note is saved"
 tap "Pizza outside with Ali"
 tap "Delete"
 tap "Undo"
+sleep 5
 check "Pizza outside with Ali" "Undo brings it back"
-tap "Pizza outside with Ali" last
+tap "Pizza outside with Ali"
 tap "Delete"
-sleep 7
+sleep 11
 check_not "Pizza outside with Ali" "Deleted quick log is gone"
 
 echo "== 5. Said 'ate 2 eggs': a use of Eggs, checked before saving"
@@ -226,7 +232,7 @@ open_app "log:random sandwich from a friend"
 check "What was it?" "Unknown food becomes a quick log"
 tap "Log it"
 open_app week
-check "Random sandwich" "Sandwich quick log shows on Weekly"
+check_scroll "Random sandwich" "Sandwich quick log shows on Weekly"
 shot 08-weekly-sandwich
 
 echo "== 9. Using an item with none left is blocked"
@@ -256,7 +262,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 echo "== 12. Restart keeps everything"
 adb shell am force-stop $PKG
 open_app week
-check "Random sandwich" "Quick log survives a restart"
+check_scroll "Random sandwich" "Quick log survives a restart"
 check_not "Pizza outside with Ali" "Deleted one stays deleted"
 
 echo "== 13. Dark mode and big text"
@@ -668,11 +674,9 @@ check "Consumed this week" "Consumed total on top"
 check_scroll "Consumed this week" "Consumed list title"
 check_scroll "Used " "Consumed rows say what was used"
 shot 58-weekly-lists
-open_app log
-tap "🛒 Bought"
-tap "Which item?"
-type_text "Instant"
-tap "Instant noodles"
+open_app week
+check "+ Log" "Bought this week has + Log"
+open_app "log:bought 1 packet instant noodles"
 check "Maggi" "Brand chips in the log box"
 tap "Maggi"
 tap "Log it"

@@ -551,7 +551,7 @@ private fun MainTabs(
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (tab) {
             "shopping" -> ShoppingList(vm, s, today, currency, snackbar, tickedNow, { id -> onTicked(if (id in ticked) ticked - id else ticked + id) }, onOpen, onBuy, modifier, onBoughtElse = { openBuy(null) }, onTrip = { tripFree = false; tripOpen = true }, onScan = scan, onFree = { tripFree = true; tripOpen = true })
-            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true }, onQuickLog = { heard = ""; logThrow = false; logOpen = true })
+            "week" -> WeekSummary(vm, s, today, currency, snackbar, onOpen, modifier, onThrow = { heard = ""; logThrow = true; logOpen = true }, onQuickLog = { heard = ""; logThrow = false; logOpen = true }, onBuy = { openBuy(null) })
             "recipes" -> RecipesScreen(vm, s, today, currency, snackbar, onEditRecipe, modifier)
             "inventory" -> {
                 val kits by vm.kitValues.collectAsStateWithLifecycle()
@@ -1359,8 +1359,10 @@ private fun SectionTitle(text: String) {
 /* ============================ Weekly summary ============================ */
 
 @Composable
-private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}, onQuickLog: () -> Unit = {}) {
+private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDate, currency: String, snackbar: SnackbarHostState, onOpen: (Long) -> Unit, modifier: Modifier, onThrow: () -> Unit = {}, onQuickLog: () -> Unit = {}, onBuy: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    var allBought by rememberSaveable { mutableStateOf(false) }
+    var allUsed by rememberSaveable { mutableStateOf(false) }
     var removingThrown by rememberSaveable { mutableLongStateOf(0L) }
     var offset by rememberSaveable { mutableLongStateOf(0L) }
     var editing by rememberSaveable { mutableLongStateOf(0L) }
@@ -1430,7 +1432,8 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             WeekTotalsCard(numbers, lastNumbers, currency)
         }
         item(key = "bought-title") {
-            Column(Modifier.padding(top = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text("🛒 Bought this week", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     if (lists.bought.isEmpty()) "Nothing bought yet"
@@ -1439,9 +1442,11 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (offset == 0L) TextButton(onClick = onBuy) { Text("+ Log") }
+            }
         }
         if (lists.bought.isEmpty()) item(key = "bought-empty") { Hint("Log a purchase from Shop or with + and it shows up here.") }
-        lists.bought.forEach { b ->
+        (if (allBought) lists.bought else lists.bought.take(WEEK_ROWS)).forEach { b ->
             val thing = state.item(b.itemId) ?: return@forEach
             item(key = "b-${b.entryId}") {
                 val day = b.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
@@ -1456,6 +1461,9 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 ) { if (b.entryId != 0L) editing = b.entryId else onOpen(thing.id) }
             }
         }
+        if (lists.bought.size > WEEK_ROWS) item(key = "bought-more") {
+            TextButton(onClick = { allBought = !allBought }) { Text(if (allBought) "Show less" else "Show all ${lists.bought.size} purchases") }
+        }
         item(key = "used-title") {
             Column(Modifier.padding(top = 6.dp)) {
                 Text("🍽️ Consumed this week", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -1468,7 +1476,7 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
             }
         }
         if (lists.used.isEmpty()) item(key = "used-empty") { Hint("Tap − on a tile or 🍳 Cook a meal when you use something.") }
-        lists.used.forEach { u ->
+        (if (allUsed) lists.used else lists.used.take(WEEK_ROWS)).forEach { u ->
             val thing = state.item(u.itemId) ?: return@forEach
             val unit = thing.unitValue()
             item(key = "u-${u.itemId}") {
@@ -1478,6 +1486,9 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                     u.worthMinor?.let { Money.format(it, currency) } ?: "no price",
                 ) { onOpen(thing.id) }
             }
+        }
+        if (lists.used.size > WEEK_ROWS) item(key = "used-more") {
+            TextButton(onClick = { allUsed = !allUsed }) { Text(if (allUsed) "Show less" else "Show all ${lists.used.size} items") }
         }
         item(key = "extras-title") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -1549,6 +1560,9 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
         }
     }
 }
+
+/** Rows shown in each Weekly list before "Show all". */
+private const val WEEK_ROWS = 6
 
 @Composable
 internal fun WeekRow(item: Item, text: String, money: String?, onClick: () -> Unit) {
