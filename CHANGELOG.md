@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.32.0
+
+Android first; iPhone follows.
+
+- **Weekly, simpler:** three parts. On top, what you spent and what the things you consumed were worth, each compared with last week, plus whether your stock grew or you ate from it. Then **Bought this week**: every purchase with its amount, brand, day and price (free things at their worth, with 🎁). Then **Consumed this week**: everything you used, with what it was worth at the price you paid. Tap a purchase to fix or delete it; tap a used item to open it. Long weeks show the first 6 of each list, with Show all. + Add next to Bought logs a purchase straight from Weekly
+- Long-lasting things are no longer a separate list on Weekly. They show in Bought and Consumed like everything else, so the numbers add up. "Your week in short" and "Used by type" are gone
+- **Brand in the log box:** when you log a purchase or a use with + Log, pick the brand (Yippee, Maggi) right there, or type a new one
+
 ## 1.31.0
 
 Android first; iPhone follows.

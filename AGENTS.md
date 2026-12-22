@@ -3,7 +3,7 @@
 Instructions for any AI coding agent (Codex, Claude Code, Copilot, Cursor and others) working in this repository.
 
 ## What this is
-Kitchtally: an offline grocery, pantry and household-items tracker for Android and iPhone. Current release v1.31.0. Features include Pantry tiles with his own order and hidden items, kits (Medicine kit via "Add many"), brands inside an item, shop trips, barcodes, Inventory with totals by type (Food, Medical, Household, Personal care), Weekly spending, and "Fix with AI" (paste change lines; preview; apply). App page: https://rachitratnammudaliar.github.io/Kitchtally/
+Kitchtally: an offline grocery, pantry and household-items tracker for Android and iPhone. Current release v1.32.0. Features include Pantry tiles with his own order and hidden items, kits (Medicine kit via "Add many"), brands inside an item, shop trips, barcodes, Inventory with totals by type (Food, Medical, Household, Personal care), Weekly (bought and consumed with values), and "Fix with AI" (paste change lines; preview; apply). App page: https://rachitratnammudaliar.github.io/Kitchtally/
 
 ## Stack
 - Android: Kotlin, Jetpack Compose, Room (`app/`). Gradle wrapper: `./gradlew`.
