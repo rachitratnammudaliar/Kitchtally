@@ -362,13 +362,28 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { leave() }) { Text("Close") }
                     Text(if (free) "🎁 Got for free" else "🧾 Shop trip", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Button(enabled = lines.isNotEmpty(), onClick = {
                         vm.logTrip(state, shop, lines, free) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                         onDismiss()
                     }) { Text("Save") }
+                }
+                // Keep reconciliation visible while the keyboard covers the bottom of the list.
+                if (!free && receiptMinor != null) {
+                    val diff = Trip.differenceMinor(lines, receiptMinor) - deposit
+                    Text(
+                        when {
+                            lines.any { it.priceMinor == null } -> "Enter missing prices to check the receipt"
+                            diff == 0L -> "✅ Matches the receipt"
+                            diff > 0L -> "${Money.format(diff, currency)} less than the receipt"
+                            else -> "${Money.format(-diff, currency)} more than the receipt"
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (diff == 0L) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    )
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = lines.isEmpty()) { free = !free; deposit = 0L }) {
@@ -450,18 +465,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                             val noPrice = lines.count { it.priceMinor == null }
                             if (noPrice > 0) Text("$noPrice without a ${if (free) "value: Inventory uses what you usually pay" else "price"}", style = MaterialTheme.typography.bodySmall)
                             if (free) Text("Nothing spent. Weekly and your budget stay the same.", style = MaterialTheme.typography.bodySmall)
-                            if (!free && receiptMinor != null) {
-                                val diff = Trip.differenceMinor(lines, receiptMinor) - deposit
-                                Text(
-                                    when {
-                                        noPrice > 0 -> "Enter missing prices to check the receipt"
-                                        diff == 0L -> "✅ Matches the receipt"
-                                        diff > 0 -> "⚠️ ${Money.format(diff, currency)} less than the receipt. Something missing, or a price too low?"
-                                        else -> "⚠️ ${Money.format(-diff, currency)} more than the receipt. A price too high, or added twice?"
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
+
                         }
                     }
                     Spacer(Modifier.padding(bottom = 24.dp))
