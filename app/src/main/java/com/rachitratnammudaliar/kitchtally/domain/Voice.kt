@@ -82,6 +82,15 @@ object Voice {
         if (match != null && freeWords.any { contains(s, it) }) return Heard.Buy(match.id, amountFor(s, match), null, free = true)
         if (match != null && !(price != null && using && !buying)) {
             val amount = amountFor(s, match)
+            if (buying) {
+                val count = Regex("""\b(\d{1,3})\s+(?:packets?|packs?|bags?|bottles?)\b""").find(s)?.groupValues?.get(1)?.toIntOrNull()
+                val measured = Regex("""\d\s*(?:kg|g|ml|l|grams?|litres?)\b""").containsMatchIn(s)
+                if (count != null && count > 0 && measured && amount != null &&
+                    match.unit in listOf(QtyUnit.KG,QtyUnit.GRAM,QtyUnit.ML,QtyUnit.LITRE)) {
+                    val each = Regex("""(?:cents?|euros?|eur|[0-9])\s+(?:each|per pack(?:et)?)\b""").containsMatchIn(normalise(original))
+                    return Heard.Buy(match.id, Qty.round(count * amount), if (each) price?.times(count.toLong()) else price)
+                }
+            }
             return if (buying || (price != null && !using)) Heard.Buy(match.id, amount, price) else Heard.Use(match.id, amount, shared)
         }
         return Heard.Quick(price, tag ?: QuickTag.OTHER, note(original))

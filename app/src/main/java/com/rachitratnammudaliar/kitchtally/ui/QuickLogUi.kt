@@ -261,7 +261,15 @@ fun LogDialog(
         when (h) {
             is Heard.Use -> {
                 kind = LogKind.USE; itemId = h.itemId; shared = h.shared
-                amount = showAmount(h.amount, state.item(h.itemId))
+                val remaining = state.stock(h.itemId)
+                val n = text.lowercase()
+                val portion = when {
+                    h.amount == null && ("remaining" in n || "finished" in n || "all of" in n) -> remaining
+                    "half my" in n || "half of my" in n -> remaining / 2
+                    "quarter of my" in n -> remaining / 4
+                    else -> h.amount
+                }
+                amount = showAmount(portion, state.item(h.itemId))
                 understood = "Use of ${state.item(h.itemId)?.name}"
             }
             is Heard.Buy -> {

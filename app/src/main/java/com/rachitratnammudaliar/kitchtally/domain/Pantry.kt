@@ -298,18 +298,12 @@ object Shops {
 
 /** Best-before dates: each purchase can carry one; the item shows the earliest one still in stock. */
 object Expiry {
-    /** Stock is used oldest first, so what's left comes from the newest purchases: take the earliest date among those. */
+    /** Use the lots still on hand, including brand-specific withdrawals. */
     fun next(entries: List<Entry>, stock: Double): LocalDate? {
-        if (stock <= 0) return null
-        var remaining = stock
-        var best: LocalDate? = null
-        for (e in entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 }.sortedByDescending { it.date }) {
-            if (remaining <= 0) break
-            val ex = e.expiry
-            if (ex != null && (best == null || ex < best)) best = ex
-            remaining -= e.quantity
-        }
-        return best
+        if (stock <= 0 || entries.none { it.expiry != null }) return null
+        val removed = Qty.round(Pantry.stock(entries) - stock)
+        val history = if (removed > 0) entries + Entry(EventType.ADJUST,LocalDate.MAX,-removed) else entries
+        return BatchCosts(history).lots.mapNotNull { it.source.expiry }.minOrNull()
     }
 
     /** The purchase dates plus the item's own best-before date (set on Edit item), whichever comes first. */

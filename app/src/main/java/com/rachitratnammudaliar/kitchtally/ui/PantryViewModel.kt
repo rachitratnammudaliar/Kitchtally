@@ -115,6 +115,9 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDatabase.get(app)
     private val dao = db.pantry()
     private val prefs = Prefs(app)
+    var preferredShop: String
+        get() = prefs.preferredShop
+        set(value) { prefs.preferredShop = value }
 
     private val _cookingOn = MutableStateFlow(prefs.cookingOn)
     /** Recipes, meal planner and "Cook a meal"; off unless switched on in Settings. */
@@ -350,6 +353,9 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
+        viewModelScope.launch {
+            state.collect { s -> if (s != null && s.items.isNotEmpty()) runCatching { dailyCopy() } }
+        }
         // Keep the reminders matching the data: whenever anything changes, set them again.
         viewModelScope.launch {
             state.collect { s -> if (s != null) runCatching { ExpiryReminders.schedule(getApplication(), s, prefs) } }
@@ -1165,6 +1171,28 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         Backup.encode(dao.items(), dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs(), dao.barcodes(), prefs.kitValues)
     }
 
+    private fun dailyFile(day: LocalDate) = java.io.File(getApplication<Application>().noBackupFilesDir, "daily-${day.dayOfWeek.value}.json")
+
+    fun dailyCopies(): List<java.io.File> = (0L..6L).map { dailyFile(LocalDate.now().minusDays(it)) }
+        .filter { it.isFile }.sortedByDescending { it.lastModified() }
+
+    private suspend fun dailyCopy() = withContext(Dispatchers.IO) {
+        val day = LocalDate.now()
+        val f = dailyFile(day)
+        if (f.exists() && java.time.Instant.ofEpochMilli(f.lastModified()).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day) return@withContext
+        val text = snapshot()
+        if (Backup.decode(text).items.isEmpty()) return@withContext
+        val file = android.util.AtomicFile(f)
+        val stream = file.startWrite()
+        try {
+            stream.write(text.toByteArray())
+            file.finishWrite(stream)
+        } catch (e: Exception) {
+            file.failWrite(stream)
+            throw e
+        }
+    }
+
     private fun safetyFile() = java.io.File(getApplication<Application>().noBackupFilesDir, "before-import.json")
 
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
@@ -1198,8 +1226,8 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         Preview(contents,contents.items.count { it.name.trim().lowercase() in names })
     }
 
-    suspend fun exportSafety(uri: Uri) = withContext(Dispatchers.IO) {
-        val data = safetyFile().readText()
+    suspend fun exportSafety(uri: Uri, daily: java.io.File? = null) = withContext(Dispatchers.IO) {
+        val data = (daily ?: safetyFile()).readText()
         Backup.decode(data)
         requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri,"wt")).use { it.write(data.toByteArray()) }
     }

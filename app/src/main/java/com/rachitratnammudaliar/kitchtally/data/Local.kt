@@ -125,6 +125,10 @@ object PhotoStore {
 class Prefs(context: Context) {
     private val prefs = context.getSharedPreferences("kitchtally", Context.MODE_PRIVATE)
 
+    var preferredShop: String
+        get() = prefs.getString("preferredShop","").orEmpty()
+        set(value) = prefs.edit().putString("preferredShop",value.take(30)).apply()
+
     var currency: String
         get() = prefs.getString("currency", "EUR") ?: "EUR"
         set(value) = prefs.edit().putString("currency", value).apply()

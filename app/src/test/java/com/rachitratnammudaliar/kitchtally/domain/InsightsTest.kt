@@ -21,7 +21,7 @@ class InsightsTest {
         val events = listOf(Entry(EventType.BOUGHT,d,1000.0,180L),
             Entry(EventType.USED,d,500.0), Entry(EventType.SHARED,d,250.0),
             Entry(EventType.USED,d,250.0,thrown=true))
-        val days = Insights.days(d,d.plusDays(1),listOf(events),listOf(Extra(d,100L)))
+        val days = Insights.days(d,d.plusDays(1),listOf(events),listOf(Extra(d,100L,QuickTag.OTHER)))
         assertEquals(280L,days.first().spent)
         assertEquals(90L,days.first().eaten)
         assertEquals(45L,days.first().shared)
@@ -34,5 +34,16 @@ class InsightsTest {
         assertTrue(Insights.matches("Chicken","chikcen"))
         assertEquals(listOf(125.0,250.0,500.0),Insights.portions(emptyList(),500.0))
         assertEquals(90L,Insights.portion(listOf(Entry(EventType.BOUGHT,d,1000.0,180L)),500.0,d))
+    }
+    @Test fun expiryTracksSelectedBrand() {
+        val a = Entry(EventType.BOUGHT,d,1.0,100L,brand="A",expiry=d.plusDays(2))
+        val b = a.copy(brand="B",expiry=d.plusDays(4))
+        val e = listOf(a,b,Entry(EventType.USED,d,1.0,brand="B"))
+        assertEquals(d.plusDays(2),Expiry.next(e,1.0))
+    }
+    @Test fun multiPackPerPackVsLineTotal() {
+        val items = listOf(VoiceItem(1L,"Chicken",QtyUnit.GRAM))
+        assertEquals(Heard.Buy(1L,1000.0,178L),Voice.parse("bought 2 packets chicken 500 g each for 89 cents each",items))
+        assertEquals(Heard.Buy(1L,1000.0,180L),Voice.parse("bought 2 packets chicken 500 g each for 1.80 euro",items))
     }
 }

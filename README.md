@@ -156,3 +156,4 @@ Built by **Rachit Ratnam Mudaliar**, a freelance software developer, bug tester 
 
 ### Android 2.0
 Weekly → Daily breakdown & export shows the week, calendar month or a custom range of up to 366 days. Missing costs are excluded. Shop trip → Paste receipt accepts one product and line total per line. Check quantities and skipped rows manually. Deposits only affect receipt matching. Imports add records and can duplicate items. Export the pre-import copy from Settings if needed. Photos are excluded.
+The first nonempty stock snapshot on each active day rotates through seven local weekday slots. It excludes photos and disappears on uninstall. Export a copy for safekeeping. Quantities in voice input are suggestions to review before logging.

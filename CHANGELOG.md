@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2.0.0 · Android
+- Seven rotating local weekday snapshots, preferred shop, multipack entry, unusual price warnings and brand-aware expiry.
 
 - Paste receipt text, confirm quantities and review line discounts. Refundable deposits affect receipt comparison only.
 - Review remaining batches, personalised portions and recipe costs. Export daily figures from Weekly and preview backups before import.

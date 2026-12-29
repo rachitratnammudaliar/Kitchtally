@@ -150,7 +150,7 @@ fun BuyDialog(
     val priceBad = price.isNotBlank() && priceMinor == null
     val usualPrice = item?.let { Pantry.priceFor(entries, q) }
     val lastShop = Pantry.lastShop(entries)
-    val shopNow = shop ?: lastShop
+    val shopNow = shop ?: vm.preferredShop.ifBlank { lastShop }
     val shopOptions = Shops.options(state.events.map { it.shop }.filter { it.isNotBlank() }.distinct())
 
     AlertDialog(
@@ -244,6 +244,10 @@ fun BuyDialog(
                             val purchase = com.rachitratnammudaliar.kitchtally.domain.Entry(
                                 com.rachitratnammudaliar.kitchtally.domain.EventType.BOUGHT, today, q, effective)
                             Pantry.unitPriceMinor(purchase, u)?.let { rate ->
+                                val previous = entries.filter { it.type == com.rachitratnammudaliar.kitchtally.domain.EventType.BOUGHT && !it.free && it.priceMinor != null }
+                                    .maxWithOrNull(compareBy({ it.date },{ it.createdAt }))?.let { Pantry.unitPriceMinor(it,u) }
+                                if (priceMinor != null && previous != null && previous > 0 && rate > previous * 1.25)
+                                    Hint("Check price · ${Math.round(100.0 * (rate-previous)/previous)}% above last purchase (${Money.format(previous,currency)} ${u.priceLabel})")
                                 Hint((if (priceMinor == null) "Will use usual price · " else "") +
                                     "${u.label(q)} · ${Money.format(rate, currency)} ${u.priceLabel}")
                             }
@@ -308,7 +312,7 @@ private val tripSaver = Saver<List<TripLine>, List<String>>(
 fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, snackbar: SnackbarHostState, today: LocalDate, startFree: Boolean = false, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var lines by rememberSaveable(stateSaver = tripSaver) { mutableStateOf(listOf<TripLine>()) }
-    var shop by rememberSaveable { mutableStateOf("") }
+    var shop by rememberSaveable { mutableStateOf(vm.preferredShop) }
     var paste by rememberSaveable { mutableStateOf(false) }
     var deposit by rememberSaveable { mutableStateOf(0L) }
     var receipt by rememberSaveable { mutableStateOf("") }

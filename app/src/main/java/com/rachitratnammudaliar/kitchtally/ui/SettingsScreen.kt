@@ -64,9 +64,10 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
     var preview by remember { mutableStateOf<PantryViewModel.Preview?>(null) }
     var busy by remember { mutableStateOf(false) }
     var safety by remember { mutableStateOf(vm.hasSafety()) }
+    var daily by remember { mutableStateOf<java.io.File?>(null) }
     val recovery = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            snackbar.showSnackbar(runCatching { vm.exportSafety(uri); "Previous inventory exported" }.getOrElse { "Could not export previous inventory" })
+            snackbar.showSnackbar(runCatching { vm.exportSafety(uri,daily); "Previous inventory exported" }.getOrElse { "Could not export previous inventory" })
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -235,6 +236,10 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             }) { Text("Report a problem") }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionLabel("Shopping")
+            var preferred by rememberSaveable { mutableStateOf(vm.preferredShop) }
+            androidx.compose.material3.OutlinedTextField(preferred, { preferred = it.take(30); vm.preferredShop = preferred },
+                label = { Text("Default shop (optional)") }, singleLine = true)
             SectionLabel("Backup")
             Text(
                 "Save your items and history to a file you keep, and restore them on a new phone, Android or iPhone. Photos aren't included.",
@@ -246,7 +251,12 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            if (safety) OutlinedButton(enabled = !busy, onClick = { recovery.launch("before-import.json") }) { Text("Export pre-import copy") }
+            Text("Local copies · first nonempty inventory each active day, rotating through seven weekday slots. Photos are excluded. Export a copy before uninstalling.")
+            vm.dailyCopies().forEach { file ->
+                val date = java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                OutlinedButton(enabled = !busy,onClick = { daily = file; recovery.launch("Kitchtally-$date.json") }) { Text("Export $date") }
+            }
+            if (safety) OutlinedButton(enabled = !busy, onClick = { daily = null; recovery.launch("before-import.json") }) { Text("Export pre-import copy") }
             SectionLabel("Privacy")
             Text(
                 "Kitchtally works completely offline. It has no internet permission, no account, no ads and no tracking. " +
