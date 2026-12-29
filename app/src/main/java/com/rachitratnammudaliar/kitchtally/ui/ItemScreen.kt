@@ -145,6 +145,7 @@ fun ItemScreen(
                 }
             }
 
+            BatchPanel(entries, unit, currency, today)
             if (brandStock.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

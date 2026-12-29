@@ -153,3 +153,6 @@ MIT © 2026 Rachit Ratnam Mudaliar
 Built by **Rachit Ratnam Mudaliar**, a freelance software developer, bug tester and AI model evaluator in Kaunas, Lithuania. I build websites and Android apps, host them, and test software until it is reliable. Open to part-time and remote work.
 
 [Portfolio](https://rachitmudaliar.dev) · [How hiring me works](https://rachitmudaliar.dev/hire/) · [LinkedIn](https://www.linkedin.com/in/rachitratnammudaliar)
+
+### Android 2.0
+Weekly → Daily breakdown & export shows the week, calendar month or a custom range of up to 366 days. Missing costs are excluded. Shop trip → Paste receipt accepts one product and line total per line. Check quantities and skipped rows manually. Deposits only affect receipt matching. Imports add records and can duplicate items. Export the pre-import copy from Settings if needed. Photos are excluded.

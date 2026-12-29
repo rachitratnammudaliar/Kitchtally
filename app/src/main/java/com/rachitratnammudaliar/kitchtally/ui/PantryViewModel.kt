@@ -1161,9 +1161,15 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { PhotoStore.delete(getApplication(), name) }
     }
 
+    private suspend fun snapshot(): String = db.withTransaction {
+        Backup.encode(dao.items(), dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs(), dao.barcodes(), prefs.kitValues)
+    }
+
+    private fun safetyFile() = java.io.File(getApplication<Application>().noBackupFilesDir, "before-import.json")
+
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
-        val items = dao.items()
-        val text = Backup.encode(items, dao.events(), dao.notes(), dao.recipes(), _dishes.value, _plannedMeals.value, _weekPlan.value, dao.quickLogs(), dao.barcodes(), prefs.kitValues)
+        val text = snapshot()
+        val items = Backup.decode(text).items
         getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
             ?: throw IllegalStateException("Couldn't write the file")
         prefs.lastBackupDay = LocalDate.now().toEpochDay()
@@ -1171,10 +1177,48 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         items.size
     }
 
-    suspend fun importFrom(uri: Uri): Int = withContext(Dispatchers.IO) {
-        val text = getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-            ?: throw IllegalStateException("Couldn't read the file")
+    data class Preview(val contents: Backup.Contents, val matches: Int)
+
+    suspend fun previewImport(uri: Uri?): Preview = withContext(Dispatchers.IO) {
+        val stream = if (uri == null) safetyFile().inputStream() else
+            requireNotNull(getApplication<Application>().contentResolver.openInputStream(uri))
+        val text = stream.bufferedReader().use { reader ->
+            val buffer = CharArray(8192)
+            buildString {
+                while (true) {
+                    val n = reader.read(buffer)
+                    if (n < 0) break
+                    require(length + n <= 16_000_000) { "Backup too large for this importer" }
+                    append(buffer,0,n)
+                }
+            }
+        }
         val contents = Backup.decode(text)
+        val names = dao.items().map { it.name.trim().lowercase() }.toSet()
+        Preview(contents,contents.items.count { it.name.trim().lowercase() in names })
+    }
+
+    suspend fun exportSafety(uri: Uri) = withContext(Dispatchers.IO) {
+        val data = safetyFile().readText()
+        Backup.decode(data)
+        requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri,"wt")).use { it.write(data.toByteArray()) }
+    }
+
+    fun hasSafety() = safetyFile().isFile
+
+    suspend fun importPreview(preview: Preview): Int = withContext(Dispatchers.IO) {
+        val contents = preview.contents
+        val before = snapshot()
+        Backup.decode(before)
+        val safe = android.util.AtomicFile(safetyFile())
+        val stream = safe.startWrite()
+        try {
+            stream.write(before.toByteArray())
+            safe.finishWrite(stream)
+        } catch (e: Exception) {
+            safe.failWrite(stream)
+            throw e
+        }
         val newIds = mutableMapOf<Long, Long>()
         db.withTransaction {
             contents.items.forEach { item ->
@@ -1184,11 +1228,16 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
             contents.notes.forEach { dao.insert(it.copy(id = 0)) }
             contents.quickLogs.forEach { dao.insert(it.copy(id = 0)) }
             contents.barcodes.forEach { b -> newIds[b.itemId]?.let { dao.insert(b.copy(itemId = it)) } }
-            if (contents.kitValues.isNotEmpty()) { prefs.kitValues = contents.kitValues; _kitValues.value = contents.kitValues }
+
             contents.recipes.forEach { r ->
                 val lines = r.lineList().mapNotNull { l -> newIds[l.itemId]?.let { l.copy(itemId = it) } }
                 dao.insert(r.copy(id = 0, lines = encodeLines(lines)))
             }
+        }
+        if (contents.kitValues.isNotEmpty()) {
+            val mergedValues = contents.kitValues + prefs.kitValues
+            prefs.kitValues = mergedValues
+            _kitValues.value = mergedValues
         }
         // Dishes, planned meals and the week agenda point at items by id, so they follow the new ids.
         if (contents.dishes.isNotEmpty()) {

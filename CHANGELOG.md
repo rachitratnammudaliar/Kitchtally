@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased · Android
+## 2.0.0 · Android
+
+- Paste receipt text, confirm quantities and review line discounts. Refundable deposits affect receipt comparison only.
+- Review remaining batches, personalised portions and recipe costs. Export daily figures from Weekly and preview backups before import.
 
 - Weekly, waste and inventory use purchase batches. Earlier uses keep their cost after later purchases. Unpriced amounts are indicated separately. When no brand is selected, the oldest available purchase is used first.
 - Preview cost and stock in Quick Log. Check unit prices before saving purchases. Separate brands and incomplete receipt lines on shopping trips.

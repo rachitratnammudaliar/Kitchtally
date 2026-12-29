@@ -61,16 +61,41 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             )
         }
     }
+    var preview by remember { mutableStateOf<PantryViewModel.Preview?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var safety by remember { mutableStateOf(vm.hasSafety()) }
+    val recovery = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            snackbar.showSnackbar(runCatching { vm.exportSafety(uri); "Previous inventory exported" }.getOrElse { "Could not export previous inventory" })
+        }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            snackbar.showSnackbar(
-                try {
-                    "Added ${vm.importFrom(uri)} items from the backup"
-                } catch (e: Exception) {
-                    e.message ?: "Couldn't read the backup"
-                },
-            )
+            busy = true
+            try { preview = vm.previewImport(uri) }
+            catch (e: Exception) { snackbar.showSnackbar(e.message ?: "Cannot read backup") }
+            finally { busy = false }
         }
+    }
+    preview?.let { plan ->
+        val data = plan.contents
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { preview = null },
+            title = { Text("Review backup") },
+            text = { Text("${data.items.size} items · ${data.events.size} changes · ${data.quickLogs.size} quick logs. " +
+                (if (plan.matches > 0) "${plan.matches} names already exist. Importing creates duplicate items. " else "") +
+                "This adds records and may relink barcodes. A local copy of your current data replaces the previous safety copy. Photos are excluded.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                preview = null
+                busy = true
+                scope.launch {
+                    val result = runCatching { "Added ${vm.importPreview(plan)} items" }.getOrElse { it.message ?: "Import failed" }
+                    busy = false
+                    safety = vm.hasSafety()
+                    snackbar.showSnackbar(result)
+                }
+            }) { Text(if (plan.matches > 0) "Add copies" else "Import") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { preview = null }) { Text("Cancel") } })
     }
     val version = remember {
         runCatching {
@@ -217,10 +242,11 @@ fun SettingsScreen(vm: PantryViewModel, currency: String, onBack: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton(onClick = { exporter.launch("kitchtally-backup-${LocalDate.now()}.json") }) { Text("Export") }
-                OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import") }
+                OutlinedButton(enabled = !busy, onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import") }
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            if (safety) OutlinedButton(enabled = !busy, onClick = { recovery.launch("before-import.json") }) { Text("Export pre-import copy") }
             SectionLabel("Privacy")
             Text(
                 "Kitchtally works completely offline. It has no internet permission, no account, no ads and no tracking. " +

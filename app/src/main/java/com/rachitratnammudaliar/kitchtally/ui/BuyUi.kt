@@ -182,7 +182,7 @@ fun BuyDialog(
                                 ChipRow(usual, null, { "${Categories.emojiFor(it.category)} ${it.name}" }, { itemId = it.id })
                             }
                         } else {
-                            val matches = state.items.filter { it.name.contains(term, ignoreCase = true) }
+                            val matches = state.items.filter { com.rachitratnammudaliar.kitchtally.domain.Insights.matches(it.name,term) }
                                 .sortedWith(compareBy({ !it.name.startsWith(term, ignoreCase = true) }, { it.name.lowercase() })).take(6)
                             // Right under the search box, so the keyboard never hides it.
                             if (matches.none { it.name.equals(term, ignoreCase = true) }) {
@@ -309,6 +309,8 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     val scope = rememberCoroutineScope()
     var lines by rememberSaveable(stateSaver = tripSaver) { mutableStateOf(listOf<TripLine>()) }
     var shop by rememberSaveable { mutableStateOf("") }
+    var paste by rememberSaveable { mutableStateOf(false) }
+    var deposit by rememberSaveable { mutableStateOf(0L) }
     var receipt by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
     var addingItem by rememberSaveable { mutableStateOf(0L) }
@@ -328,6 +330,14 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
     val receiptMinor = receipt.takeIf { it.isNotBlank() }?.let { Money.parseToMinor(it) }
     fun leave() { if (lines.isEmpty()) onDismiss() else confirmLeave = true }
 
+    if (paste) {
+        ReceiptDialog(state,currency,{ paste = false }) { purchases, extra ->
+            lines = purchases.fold(lines) { acc, line -> Trip.add(acc,line) }
+            deposit += extra
+            paste = false
+        }
+        return
+    }
     if (adding) {
         BuyDialog(
             vm, state, currency, snackbar, today,
@@ -357,8 +367,8 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                     }) { Text("Save") }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = lines.isEmpty()) { free = !free }) {
-                        Checkbox(checked = free, onCheckedChange = { free = it }, enabled = lines.isEmpty())
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = lines.isEmpty()) { free = !free; deposit = 0L }) {
+                        Checkbox(checked = free, onCheckedChange = { free = it; deposit = 0L }, enabled = lines.isEmpty())
                         Column {
                             Text("🎁 Got for free")
                             Text(if (lines.isEmpty()) "Gifts or things friends left you. Nothing spent." else "Set before adding things.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -367,6 +377,12 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                     if (!free) {
                         Text("Where did you shop?", style = MaterialTheme.typography.labelLarge)
                         ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shop, ignoreCase = true) }, { it }, { shop = if (it.equals(shop, ignoreCase = true)) "" else it })
+                    }
+                    if (!free) {
+                        TextButton(onClick = { paste = true }) { Text("Paste receipt") }
+                        if (deposit > 0) TextButton(onClick = { deposit = 0L }) {
+                            Text("Deposit ${Money.format(deposit,currency)} · remove")
+                        }
                     }
                     // Search your saved items right here; tap one to enter how many and what it cost (or is worth).
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +397,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                         val usual = UsualBuys.ids(state.entriesByItem, today).mapNotNull { state.item(it) }
                         if (usual.isNotEmpty()) ChipRow(usual, null, { "${Categories.emojiFor(it.category)} ${it.name}" }, { addingItem = it.id; addingCode = null; adding = true })
                     } else {
-                        val matches = state.items.filter { it.name.contains(term, ignoreCase = true) }
+                        val matches = state.items.filter { com.rachitratnammudaliar.kitchtally.domain.Insights.matches(it.name,term) }
                             .sortedWith(compareBy({ !it.name.startsWith(term, ignoreCase = true) }, { it.name.lowercase() })).take(6)
                         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                             Column(Modifier.padding(vertical = 4.dp)) {
@@ -431,7 +447,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                             if (noPrice > 0) Text("$noPrice without a ${if (free) "value: Inventory uses what you usually pay" else "price"}", style = MaterialTheme.typography.bodySmall)
                             if (free) Text("Nothing spent. Weekly and your budget stay the same.", style = MaterialTheme.typography.bodySmall)
                             if (!free && receiptMinor != null) {
-                                val diff = Trip.differenceMinor(lines, receiptMinor)
+                                val diff = Trip.differenceMinor(lines, receiptMinor) - deposit
                                 Text(
                                     when {
                                         noPrice > 0 -> "Enter missing prices to check the receipt"

@@ -614,23 +614,10 @@ private fun PantryList(
             title = { Text("What's new") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("📅  Weekly is simpler: what you spent and what you consumed (with its value) on top, then Bought this week and Consumed this week, item by item. Both compare with last week.")
-                    Text("🏷️  The + Log box asks for the brand too (Yippee, Maggi) when you log a purchase or a use.")
-                    Text("🤖  Fix with AI: ⋮ › Fix with AI. Copy your pantry into Claude or ChatGPT, paste back the changes it writes, check them, Apply. Nothing leaves your phone on its own.")
-                    Text("📊  Inventory totals by type now put your own categories in the right place (Health And Fitness counts as Medical).")
-                    Text("💊  Kits: ⋮ › Add many, paste your whole list (one per line) and it becomes one kit tile, like Medicine kit. Give the kit one value for Inventory.")
-                    Text("🔀  Your order: hold any tile to move it to the front or the end, or hide it from Pantry (it stays in All items and Inventory).")
-                    Text("🏷️  Brands inside an item: name the brand when you buy (Yippee, Maggi). The item page shows each brand's count and price, and asks which one you used.")
-                    Text("🔎  To buy: start typing and your saved items show up with their pictures. Tap one to add it, instead of making a new note.")
-                    Text("🗑️  Thrown away (expired, went bad) has its own section on Weekly with what it cost you, apart from what you used. Tap + Log there.")
-                    Text("📦  Inventory shows one total: the estimated value of everything at home, gifts included. Filter it by Everyday or Long-lasting.")
-                    Text("🧱  Pantry tiles: each item's picture and what's left. Tap for everything, hold for amount, order and hiding. ⋮ switches between Available, Out of stock and All items.")
-                    Text("🧹  Simpler: the mic and ⚡ buttons are gone. Spending is on Weekly only, and this week starts from zero.")
-                    Text("🎁  Got things for free? On To buy, tap \"Got things for free? Add them here\". They go into your stock and Inventory, but never count as money spent. Their worth is optional.")
-                    Text("🛒  To buy › Bought…: log anything you bought, even if it wasn't on the list. Search, pick a usual buy, or add a new item by name.")
-                    Text("🧾  Shop trip: log a whole receipt in one go and check it against the receipt total.")
-                    Text("📷  Scan barcodes: link a product once, then scanning opens it. Works offline.")
-                    Text("🏷️  On sale: deal prices don't change the usual price. Ticking To buy shows what's left of your weekly budget.")
+                    Text("Stock and consumption now follow purchase batches, with selected brands first. Open an item to see the breakdown.")
+                    Text("Quick Log previews your portion cost and what will remain.")
+                    Text("Shop trip accepts pasted receipts. Check each amount and discount before saving.")
+                    Text("Weekly includes daily spending, waste and CSV reports. Backup imports now show a preview.")
                 }
             },
             confirmButton = { TextButton(onClick = { showNew = false; vm.markWhatsNewSeen() }) { Text("Got it") } },
@@ -1434,6 +1421,9 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
         }
         item(key = "money") {
             WeekTotalsCard(numbers, lastNumbers, currency)
+            val limit by vm.weeklyBudgetMinor.collectAsStateWithLifecycle()
+            val active by vm.budgetsOn.collectAsStateWithLifecycle()
+            ReportButton(state, start, today, currency, if (active) limit else 0L)
         }
         item(key = "bought-title") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {

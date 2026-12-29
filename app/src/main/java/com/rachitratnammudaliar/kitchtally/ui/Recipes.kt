@@ -148,7 +148,13 @@ fun RecipesScreen(
             item(key = "recipe-${recipe.id}") {
                 val lines = recipe.lineList()
                 val missingNeeded = Recipes.missing(lines, state::stock, true)
-                val cost = Recipes.cost(lines) { id -> Recipes.unitPriceMinor(state.entries(id)) }
+                val cost = remember(state, recipe, today) {
+                    val costs = lines.filter { it.needed || Recipes.has(it,state.stock(it.itemId)) }.map { line ->
+                        val q = if (line.amount > 0) line.amount else state.item(line.itemId)?.step ?: 0.0
+                        com.rachitratnammudaliar.kitchtally.domain.Insights.portion(state.entries(line.itemId),q,today)
+                    }
+                    if (costs.isEmpty() || costs.any { it == null }) null else costs.filterNotNull().sum()
+                }
                 Card(onClick = { cooking = recipe.id }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -168,7 +174,7 @@ fun RecipesScreen(
                             Text(
                                 listOfNotNull(
                                     "${recipe.mealsAlone} meals, or ${recipe.mealsShared} shared",
-                                    cost?.let { "about ${Money.format(it / recipe.mealsAlone.coerceAtLeast(1), currency)} a meal" },
+                                    cost?.let { "about ${Money.format(Math.round(it.toDouble() / recipe.mealsAlone.coerceAtLeast(1)), currency)} a meal" },
                                     if (recipe.plannedDay != Recipes.NOT_PLANNED) "🍳 ${Recipes.planLabel(recipe.plannedDay, today)}" else null,
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,

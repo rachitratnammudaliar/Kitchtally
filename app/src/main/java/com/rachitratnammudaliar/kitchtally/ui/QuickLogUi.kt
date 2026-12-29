@@ -1,5 +1,6 @@
 package com.rachitratnammudaliar.kitchtally.ui
 
+import com.rachitratnammudaliar.kitchtally.domain.Insights
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -340,7 +341,7 @@ fun LogDialog(
                 } else {
                     if (item == null || picking) {
                         OutlinedTextField(value = search, onValueChange = { search = it.take(40) }, label = { Text("Which item?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        val matches = state.items.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }.take(6)
+                        val matches = state.items.filter { search.isBlank() || Insights.matches(it.name, search) }.sortedBy { it.name.lowercase() }.take(6)
                         Column {
                             matches.forEach { m ->
                                 Row(Modifier.fillMaxWidth().clickable { if (itemId != m.id && itemId != 0L) { amount = ""; price = ""; free = false }; itemId = m.id; picking = false; search = ""; brand = "" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -369,6 +370,10 @@ fun LogDialog(
                                 else -> "usual amount"
                             },
                         )
+                        if (kind == LogKind.USE && stock > 0) {
+                            ChipRow(Insights.portions(state.entries(item.id),stock),amountValue,
+                                { if (it == stock) "All" else unit.label(it) }, { amount = showAmount(it,item) })
+                        }
                         val brands = com.rachitratnammudaliar.kitchtally.domain.Brands.names(state.entries(item.id))
                         if (kind == LogKind.BUY || (kind == LogKind.USE && brands.isNotEmpty())) {
                             if (brands.isNotEmpty()) {
@@ -532,15 +537,20 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
         all.filter { kindOf(it) == k }.sumOf { it.worthMinor ?: 0L } +
             valuedKits.filterKeys { c -> all.firstOrNull { it.category == c }?.let(kindOf) == k }.values.sum()
     }.filter { (k, v) -> v > 0 || all.any { kindOf(it) == k } }
+    var query by rememberSaveable { mutableStateOf("") }
     val shown = when {
         filter == INV_LONG -> all.filter { it.long }
         filter == INV_EVERYDAY -> all.filter { !it.long }
         filter.startsWith("kind:") -> all.filter { kindOf(it) == filter.removePrefix("kind:") }
         else -> all
     }
-    val groups = Inventory.byCategory(shown).sortedByDescending { (c, l) -> valuedKits[c] ?: l.sumOf { it.worthMinor ?: 0L } }
+    val groups = Inventory.byCategory(shown.filter { query.isBlank() || Insights.matches(state.item(it.itemId)?.name.orEmpty(),query) }).sortedByDescending { (c, l) -> valuedKits[c] ?: l.sumOf { it.worthMinor ?: 0L } }
 
     LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "find-stock") {
+            OutlinedTextField(query, { query = it.take(50) }, label = { Text("Find in inventory") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (query.isNotBlank() && groups.isEmpty()) Hint("No matching stock in this filter.")
+        }
         item(key = "hero") {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                 val on = MaterialTheme.colorScheme.onTertiaryContainer
