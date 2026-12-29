@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Android
+
+- Weekly, waste and inventory use purchase batches. Earlier uses keep their cost after later purchases. Unpriced amounts are indicated separately. When no brand is selected, the oldest available purchase is used first.
+- Preview cost and stock in Quick Log. Check unit prices before saving purchases. Separate brands and incomplete receipt lines on shopping trips.
+- Keep gifts separate from spending after edits. Apply weekly resets consistently. Check available stock when logging waste or cooking a recipe.
+
 ## 1.32.0
 
 Android first; iPhone follows.
@@ -63,7 +69,7 @@ Android first; iPhone follows.
 
 Android first; iPhone follows.
 
-- **Inventory:** a new tab with everything you have at home and what it's worth, at the average price you paid. Long-lasting things and everyday food are shown apart, grouped by type, with Running low as a filter
+- **Inventory:** a new tab with everything you have at home and what it's worth, using the value of remaining purchases on Android (oldest first within the selected brand). Long-lasting things and everyday food are shown apart, grouped by type, with Running low as a filter
 - **Quick log:** tap ⚡ to log food that isn't in your pantry, like a meal outside or a snack. Pick Eating out, Snack, Treat or Other, add what it was and what it cost (both optional). It's never added as an item, and it counts in your week
 - **Say it:** tap 🎤 and say "ate 2 eggs", "bought rice for 3 euros" or "kebab outside 6.50". The boxes fill in and you check them before anything is saved. It uses your phone's own voice typing, so it's free and needs no AI account. You can also type the sentence instead. Kitchtally itself still never goes online
 - **Two numbers on top:** Spent this week (groceries plus quick logs) and Items used now sit at the top of Pantry and Weekly. Used today is gone. Weekly lists your quick logs; tap one to fix or delete it

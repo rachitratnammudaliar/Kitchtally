@@ -212,13 +212,13 @@ private fun CookRecipeDialog(
     onAddMissing: (List<Item>) -> Unit,
     onCook: (List<Pair<Item, Double>>, Boolean) -> Unit,
 ) {
-    val lines = remember(recipe) { recipe.lineList().filter { state.item(it.itemId) != null } }
+    val lines = remember(recipe, state.items) { recipe.lineList().filter { state.item(it.itemId) != null } }
     var shared by rememberSaveable { mutableStateOf(false) }
     val included = remember(recipe) { mutableStateMapOf<Long, Boolean>().also { m -> lines.forEach { m[it.itemId] = state.stock(it.itemId) > 0 && (it.needed || Recipes.has(it, state.stock(it.itemId))) } } }
     val texts = remember(recipe) {
         mutableStateMapOf<Long, String>().also { m ->
             lines.forEach { line ->
-                val item = state.item(line.itemId)!!
+                val item = state.item(line.itemId) ?: return@forEach
                 val stock = state.stock(line.itemId)
                 val start = if (line.amount > 0) minOf(line.amount, stock) else minOf(item.step, stock)
                 m[line.itemId] = Qty.format(Qty.round(start))
@@ -228,7 +228,11 @@ private fun CookRecipeDialog(
     val missingNeeded = Recipes.missing(lines, state::stock, true).mapNotNull { state.item(it.itemId) }
     fun amountOf(line: RecipeLine): Double? = texts[line.itemId]?.let { Qty.parse(it) }
     val picked = lines.filter { included[it.itemId] == true }
-    val invalid = picked.any { (amountOf(it) ?: 0.0) <= 0 }
+    fun invalidAmount(line: RecipeLine): Boolean {
+        val value = amountOf(line) ?: return true
+        return value <= 0 || value > state.stock(line.itemId)
+    }
+    val invalid = picked.any { invalidAmount(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -240,12 +244,13 @@ private fun CookRecipeDialog(
                     Hint("This recipe has no ingredients yet. Tap the pencil on the card to add some.")
                     return@Column
                 }
+                if (invalid) Hint("Enter a positive amount within the stock shown.", error = true)
                 if (missingNeeded.isNotEmpty()) Hint("Missing: ${missingNeeded.joinToString { it.name }}", error = true)
                 Hint("Change how much goes in. The stock goes down by these amounts.")
                 LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     lines.forEach { line ->
                         item(key = line.itemId) {
-                            val item = state.item(line.itemId)!!
+                            val item = state.item(line.itemId) ?: return@item
                             val stock = state.stock(line.itemId)
                             val unit = item.unitValue()
                             val empty = stock <= 0
@@ -269,6 +274,7 @@ private fun CookRecipeDialog(
                                         onValueChange = { v -> texts[line.itemId] = v.filter { it.isDigit() || it == '.' || it == ',' }.take(8); included[line.itemId] = true },
                                         singleLine = true,
                                         enabled = !empty,
+                                        isError = included[line.itemId] == true && invalidAmount(line),
                                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                                         modifier = Modifier.width(88.dp),
                                     )

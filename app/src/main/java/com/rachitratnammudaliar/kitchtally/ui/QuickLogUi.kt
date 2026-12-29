@@ -295,10 +295,11 @@ fun LogDialog(
     val amountValue = amount.takeIf { it.isNotBlank() }?.let { Qty.parse(it) }?.let { if (item?.unitValue()?.isLevel == true) it / 100 else it }
     val amountBad = amount.isNotBlank() && (amountValue == null || amountValue <= 0)
     val stock = item?.let { state.stock(it.id) } ?: 0.0
+    val exceedsStock = (kind == LogKind.USE || kind == LogKind.THROW) && amountValue != null && amountValue > stock
     val canLog = when (kind) {
         LogKind.QUICK -> !priceBad
-        LogKind.USE, LogKind.THROW -> item != null && !amountBad && stock > 0
-        LogKind.BUY -> item != null && !amountBad && !priceBad
+        LogKind.USE, LogKind.THROW -> item != null && !picking && !amountBad && !exceedsStock && stock > 0
+        LogKind.BUY -> item != null && !picking && !amountBad && !priceBad
     }
 
     AlertDialog(
@@ -342,7 +343,7 @@ fun LogDialog(
                         val matches = state.items.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }.sortedBy { it.name.lowercase() }.take(6)
                         Column {
                             matches.forEach { m ->
-                                Row(Modifier.fillMaxWidth().clickable { itemId = m.id; picking = false; search = ""; brand = "" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clickable { if (itemId != m.id && itemId != 0L) { amount = ""; price = ""; free = false }; itemId = m.id; picking = false; search = ""; brand = "" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("${Categories.emojiFor(m.category)}  ${m.name}", modifier = Modifier.weight(1f))
                                     Text(m.unitValue().leftLabel(state.stock(m.id)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -361,7 +362,7 @@ fun LogDialog(
                         NumberField(
                             amount, { amount = it },
                             if (unit.isLevel) "How much, in % (optional)" else "How many ${unit.plural} (optional)",
-                            isError = amountBad, error = "Type a number",
+                            isError = amountBad || exceedsStock, error = if (exceedsStock) "Only ${unit.label(stock)} left" else "Type a number",
                             placeholder = when (kind) {
                                 LogKind.USE -> "one tap: ${unit.label(item.step)}"
                                 LogKind.THROW -> "all of it: ${unit.label(stock)}"
@@ -379,6 +380,18 @@ fun LogDialog(
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { hideKeyboard.value() }),
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                        }
+                        if (kind == LogKind.USE && canLog) {
+                            val q = Pantry.useAmount(amountValue ?: item.step, stock)
+                            val cost = remember(state, item.id, q, brand) {
+                                val preview = com.rachitratnammudaliar.kitchtally.domain.Entry(
+                                    com.rachitratnammudaliar.kitchtally.domain.EventType.USED,
+                                    LocalDate.now(), q, createdAt = Long.MAX_VALUE, brand = brand)
+                                com.rachitratnammudaliar.kitchtally.domain.BatchCosts(state.entries(item.id) + preview)
+                                    .uses.firstOrNull { it.entry === preview }?.worth
+                            }
+                            Hint("${unit.label(q)} · " + (cost?.let { Money.format(it, currency) } ?: "Price unknown") +
+                                " · ${unit.label(Qty.round(stock - q))} left")
                         }
                         if (kind == LogKind.THROW) {
                             if (stock <= 0) Hint("None left to throw away.", error = true)

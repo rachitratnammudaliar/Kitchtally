@@ -84,7 +84,7 @@ With a free Apple ID the app must be refreshed every 7 days (AltStore does this 
 - An estimate of the total at last prices
 
 **Inventory** (its own tab)
-- Everything you have at home and what it's worth, at the average price you paid
+- Everything you have at home and what it's worth, using the value of remaining purchases on Android (oldest first within the selected brand)
 - Long-lasting things and everyday food shown apart, grouped by type, with a Running low filter
 
 **Quick log and Say it**

@@ -307,10 +307,12 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     fun throwAway(itemId: Long, quantity: Double, reason: String = "", onLogged: (Long) -> Unit = {}) {
         if (quantity <= 0) return
         viewModelScope.launch {
-            val note = if (reason.isBlank()) com.rachitratnammudaliar.kitchtally.data.THREW_AWAY else "${com.rachitratnammudaliar.kitchtally.data.THREW_AWAY} · ${reason.trim().take(30)}"
-            val id = dao.insert(
-                Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = quantity, note = note),
-            )
+            val id = tapLock.withLock {
+                val q = Qty.round(minOf(quantity, dao.stockOf(itemId)))
+                if (q <= 0) return@launch
+                val note = if (reason.isBlank()) com.rachitratnammudaliar.kitchtally.data.THREW_AWAY else "${com.rachitratnammudaliar.kitchtally.data.THREW_AWAY} · ${reason.trim().take(30)}"
+                dao.insert(Event(itemId = itemId, type = EventType.USED.name, epochDay = LocalDate.now().toEpochDay(), quantity = q, note = note))
+            }
             onLogged(id)
         }
     }
