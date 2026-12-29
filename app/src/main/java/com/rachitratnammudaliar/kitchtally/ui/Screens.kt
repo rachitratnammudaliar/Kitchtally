@@ -1373,12 +1373,16 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
     val weekAnchor by vm.weekAnchorDay.collectAsStateWithLifecycle()
     val anchor = weekAnchor.takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
     val start = Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor).minusWeeks(offset)
-    val lists = com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh)
-    val numbers = weekNumbers(state, start)
-    val lastNumbers = weekNumbers(state, start.minusWeeks(1))
-    val weekLogs = state.quickLogs.filter { LocalDate.ofEpochDay(it.epochDay).let { d -> !d.isBefore(start) && !d.isAfter(start.plusDays(6)) } }
+    val lists = remember(state, start) {
+        com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh)
+    }
+    val numbers = remember(state, start) { weekNumbers(state, start, lists) }
+    val lastNumbers = remember(state, start) { weekNumbers(state, start.minusWeeks(1)) }
+    val weekLogs = remember(state, start) { reportLogs(state, start) }
     val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-    val waste = com.rachitratnammudaliar.kitchtally.domain.Waste.between(state.entriesByItem, start, start.plusDays(6))
+    val waste = remember(state, start) {
+        com.rachitratnammudaliar.kitchtally.domain.Waste.between(state.entriesByItem, reportStart(state, start), start.plusDays(6))
+    }
     val startedText = if (offset == 0L && state.weekCutoffMs > 0) {
         val moment = java.time.Instant.ofEpochMilli(state.weekCutoffMs).atZone(java.time.ZoneId.systemDefault())
         "Counting from " + moment.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + moment.format(clock)

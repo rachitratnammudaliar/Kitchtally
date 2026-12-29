@@ -508,7 +508,7 @@ object Pantry {
 
     /** The latest purchase that had a price, for pre-filling the next one. */
     fun lastPriced(entries: List<Entry>): Entry? {
-        val priced = entries.filter { it.type == EventType.BOUGHT && it.priceMinor != null && it.quantity > 0 }
+        val priced = entries.filter { it.type == EventType.BOUGHT && !it.free && it.priceMinor != null && it.quantity > 0 }
         // A one-off sale price isn't the usual price; use it only if nothing else has a price.
         return (priced.filter { !it.onSale }.ifEmpty { priced }).maxWithOrNull(compareBy<Entry>({ it.date }, { it.createdAt }))
     }
@@ -673,10 +673,11 @@ object Pantry {
             val used = inWeek.filter { (it.type == EventType.USED || it.type == EventType.SHARED) && !it.uncounted && !it.thrown }.sumOf { it.quantity }
             val shared = inWeek.filter { it.type == EventType.SHARED && !it.uncounted }.sumOf { it.quantity }
             val boughtEntries = inWeek.filter { it.type == EventType.BOUGHT && !it.uncounted }
+            val paid = boughtEntries.filterNot { it.free }.sumOf { it.priceMinor ?: 0L }
             // What you spend is what you use up: the paid cost of the lots used.
             // Long-lasting things stay with Budget and are counted when bought.
-            val spent = if (isLong(id) && !isStock(id)) boughtEntries.sumOf { it.priceMinor ?: 0 } else spreadHere
-            val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent, boughtEntries.sumOf { it.priceMinor ?: 0 })
+            val spent = if (isLong(id) && !isStock(id)) paid else spreadHere
+            val week = ItemWeek(id, Qty.round(used), Qty.round(shared), Qty.round(boughtEntries.sumOf { it.quantity }), spent, paid)
             if (week.used == 0.0 && week.bought == 0.0 && spent == 0L) null else week
         }
         // Long-lasting things (face cream, toilet paper) are counted in Budget, not in the weekly shop.
@@ -702,7 +703,7 @@ object Pantry {
             longSpentMinor = longItems.sumOf { it.spentMinor },
             boughtMinor = items.filter { !isStock(it.itemId) }.sumOf { it.boughtMinor },
             cravingMinor = entriesByItem.values.sumOf { list ->
-                list.filter { it.type == EventType.BOUGHT && it.craving && !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
+                list.filter { it.type == EventType.BOUGHT && !it.free && it.craving && !it.weekDate.isBefore(from) && !it.weekDate.isAfter(end) }.sumOf { it.priceMinor ?: 0 }
             },
         )
     }
@@ -778,7 +779,7 @@ object Pantry {
         val longBy = mutableMapOf<String, Long>()
         val buys = mutableListOf<LongBuy>()
         entriesByItem.forEach { (id, entries) ->
-            entries.filter { it.type == EventType.BOUGHT && !it.weekDate.isBefore(first) && !it.weekDate.isAfter(last) }.forEach { e ->
+            entries.filter { it.type == EventType.BOUGHT && !it.free && !it.weekDate.isBefore(first) && !it.weekDate.isAfter(last) }.forEach { e ->
                 val cost = e.priceMinor ?: 0L
                 if (isLong(id)) {
                     long += cost
@@ -796,7 +797,7 @@ object Pantry {
     /** Total paid for everything bought from [from] to [to], both included. */
     fun spentBetween(entriesByItem: Map<Long, List<Entry>>, from: LocalDate, to: LocalDate): Long =
         entriesByItem.values.sumOf { entries ->
-            entries.filter { it.type == EventType.BOUGHT && !it.date.isBefore(from) && !it.date.isAfter(to) }.sumOf { it.priceMinor ?: 0 }
+            entries.filter { it.type == EventType.BOUGHT && !it.free && !it.date.isBefore(from) && !it.date.isAfter(to) }.sumOf { it.priceMinor ?: 0 }
         }
 
     fun daysAgoLabel(date: LocalDate, today: LocalDate): String {

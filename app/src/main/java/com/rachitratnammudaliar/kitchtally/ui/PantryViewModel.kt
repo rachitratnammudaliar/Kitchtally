@@ -848,7 +848,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         val entries = state.entries(item.id)
         val q = amount?.takeIf { it > 0 } ?: Pantry.buyAmount(item.unitValue(), entries, item.packSize)
         // Free things cost nothing: no price, no shop, just what they're worth if you said.
-        val price = if (free || onSale) priceMinor.takeUnless { free } else priceMinor ?: Pantry.priceFor(entries, q)
+        val price = when { free -> null; onSale -> priceMinor; else -> priceMinor ?: Pantry.priceFor(entries, q) }
         val where = if (free) "" else shop?.trim()?.takeIf { it.isNotEmpty() } ?: Pantry.lastPriced(entries)?.shop?.takeIf { it.isNotBlank() } ?: Pantry.lastBought(entries)?.shop ?: ""
         viewModelScope.launch {
             tapLock.withLock {
@@ -1140,7 +1140,11 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
     /** Fix one logged entry on the spot: its amount, and for a purchase its price. */
     fun editEvent(event: Event, quantity: Double, priceMinor: Long?, onDone: (undo: () -> Unit) -> Unit) {
         viewModelScope.launch {
-            dao.update(event.copy(quantity = quantity, priceMinor = if (event.type == "BOUGHT") priceMinor else event.priceMinor))
+            dao.update(when {
+                event.type != "BOUGHT" -> event.copy(quantity = quantity)
+                event.free -> event.copy(quantity = quantity, priceMinor = null, valueMinor = priceMinor)
+                else -> event.copy(quantity = quantity, priceMinor = priceMinor)
+            })
             onDone { viewModelScope.launch { dao.update(event) } }
         }
     }

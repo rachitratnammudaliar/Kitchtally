@@ -42,6 +42,14 @@ class BatchCostsTest {
         assertEquals(90L, Inventory.worthMinor(e, 500.0))
     }
 
+    @Test fun freeValueNeverCountsAsSpendingEvenWithStalePrice() {
+        val e = listOf(chicken.copy(free = true, valueMinor = 250L), half)
+        assertEquals(125L, week(e).usedWorthMinor)
+        assertEquals(0L, Pantry.spentBetween(mapOf(1L to e), d, d))
+        assertEquals(0L, Pantry.spendBetween(e, d, d))
+        assertNull(Pantry.lastPriced(e))
+    }
+
     @Test fun distinctReceiptLines() {
         val a = TripLine(1L, 1.0, 180L, brand = "A")
         assertEquals(2, Trip.add(listOf(a), a.copy(brand = "B")).size)

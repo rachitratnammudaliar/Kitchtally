@@ -19,7 +19,7 @@ object WeekLists {
         val brand: String,
     )
 
-    /** What was consumed of one item this week, and what that was worth at the average price per unit. Null worth = never priced. */
+    /** What was consumed of one item this week, and its purchase batch value. Null means incomplete pricing. */
     data class Used(val itemId: Long, val quantity: Double, val shared: Double, val times: Int, val worthMinor: Long?)
 
     data class Summary(

@@ -89,13 +89,27 @@ fun rememberWeekStart(vm: PantryViewModel, today: LocalDate, offset: Long = 0): 
     return Pantry.weekStart(today, DayOfWeek.of(weekFirst), anchor).minusWeeks(offset)
 }
 
-fun weekNumbers(state: PantryState, start: LocalDate): WeekNumbers {
-    val lists = com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh)
-    val from = maxOf(start, state.weekFresh ?: start).takeIf { !it.isAfter(start.plusDays(6)) } ?: start
-    // Quick logs made before "Start new week" on that day belong to the old week.
+internal fun reportStart(state: PantryState, start: LocalDate): LocalDate =
+    state.weekFresh?.takeIf { it in start..start.plusDays(6) } ?: start
+
+internal fun reportLogs(state: PantryState, start: LocalDate): List<QuickLog> {
+    val from = reportStart(state, start)
     val cutoff = state.weekCutoffMs
-    val logs = state.quickLogs.filter { q -> !(cutoff > 0 && q.createdAt < cutoff && java.time.LocalDate.ofEpochDay(q.epochDay) == from) }.map { it.toExtra() }
-    val extras = Extras.between(logs, from, start.plusDays(6))
+    val day = cutoff.takeIf { it > 0 }?.let {
+        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    }
+    return state.quickLogs.filter { log ->
+        val date = LocalDate.ofEpochDay(log.epochDay)
+        date in from..start.plusDays(6) && !(date == day && log.createdAt < cutoff)
+    }
+}
+
+fun weekNumbers(
+    state: PantryState, start: LocalDate,
+    lists: com.rachitratnammudaliar.kitchtally.domain.WeekLists.Summary =
+        com.rachitratnammudaliar.kitchtally.domain.WeekLists.of(start, state.entriesByItem, state.weekFresh),
+): WeekNumbers {
+    val extras = reportLogs(state, start).map { it.toExtra() }
     return WeekNumbers(start, lists.paidMinor, Extras.totalMinor(extras), lists.used.size, extras.size, lists.usedWorthMinor)
 }
 

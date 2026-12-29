@@ -90,7 +90,8 @@ fun EditEventDialog(event: Event, item: Item, currency: String, onDismiss: () ->
     // % items are typed as a percentage (25 for a quarter), everything else in its own unit.
     val shown = if (unit.isLevel) event.quantity * 100.0 else event.quantity
     var qty by remember { mutableStateOf(com.rachitratnammudaliar.kitchtally.domain.Qty.round(shown).toString().removeSuffix(".0")) }
-    var price by remember { mutableStateOf(event.priceMinor?.let { Money.minorToInput(it) } ?: "") }
+    val original = if (event.free) event.valueMinor else event.priceMinor
+    var price by remember { mutableStateOf(original?.let { Money.minorToInput(it) } ?: "") }
     val qtyValue = qty.trim().replace(',', '.').toDoubleOrNull()
     val priceValue = if (price.isBlank()) null else Money.parseToMinor(price)
     val priceOk = !bought || price.isBlank() || priceValue != null
@@ -101,14 +102,14 @@ fun EditEventDialog(event: Event, item: Item, currency: String, onDismiss: () ->
         title = { Text((if (bought) "Bought " else "Used ") + item.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Now: ${item.unitValue().label(event.quantity)}" + (if (bought && event.priceMinor != null) " for ${Money.format(event.priceMinor, currency)}" else ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Now: ${item.unitValue().label(event.quantity)}" + (if (bought && original != null) " · ${Money.format(original, currency)}" else ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = qty, onValueChange = { qty = it.take(8) }, label = { Text(amountLabel) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
                 if (bought) {
                     OutlinedTextField(
-                        value = price, onValueChange = { price = it.take(9) }, label = { Text("Price paid ($currency)") }, singleLine = true, isError = !priceOk,
+                        value = price, onValueChange = { price = it.take(9) }, label = { Text(if (event.free) "Estimated worth ($currency)" else "Price paid ($currency)") }, singleLine = true, isError = !priceOk,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                     )
                 }
