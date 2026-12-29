@@ -55,4 +55,16 @@ class BatchCostsTest {
         assertEquals(2, Trip.add(listOf(a), a.copy(brand = "B")).size)
         assertEquals(2, Trip.add(listOf(a), a.copy(priceMinor = null)).size)
     }
+    @Test fun halfCentUsesAndInventoryReconcileToTheReceipt() {
+        val cream = listOf(Entry(EventType.BOUGHT,d,1.0,1290L),Entry(EventType.USED,d,0.25))
+        assertEquals(323L,week(cream).usedWorthMinor)
+        assertEquals(967L,Inventory.worthMinor(cream,0.75))
+        val pasta = listOf(Entry(EventType.BOUGHT,d,2.0,158L),Entry(EventType.USED,d,0.5),
+            Entry(EventType.SHARED,d,0.5),Entry(EventType.USED,d,0.5))
+        assertEquals(119L,week(pasta).usedWorthMinor)
+        assertEquals(39L,Inventory.worthMinor(pasta,0.5))
+        val toppedUp = pasta + Entry(EventType.BOUGHT,d,1.0,79L)
+        assertEquals(118L,Inventory.worthMinor(toppedUp,1.5))
+        assertEquals(237L,week(toppedUp).usedWorthMinor + requireNotNull(Inventory.worthMinor(toppedUp,1.5)))
+    }
 }

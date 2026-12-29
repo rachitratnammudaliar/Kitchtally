@@ -292,18 +292,19 @@ open_app "buy:3:0"; shot 19-purchase
 echo "== 15. Inventory money follows every change (fresh sample data)"
 adb shell pm clear $PKG >/dev/null
 open_app "inventory"
-# Spaghetti: 2 packets bought for 1.58, 1 used, so 1 left = 0.79. Face cream: 12.90 bought, a quarter used = 9.68.
+# Spaghetti: 2 packets bought for 1.58, 1 used, so 1 left = 0.79. Face cream: 12.90 bought, a quarter used costs 3.23, leaving 9.67.
+# Round cumulative uses once, then subtract from the receipt. Three half packets cost 1.19 of 1.58.
 check "€0.79" "Spaghetti, 1 packet left, is worth 0.79"
-check_scroll "€9.68" "Face cream, three quarters left, is worth 9.68"
+check_scroll "€9.67" "Face cream, three quarters left, is worth 9.67"
 open_app "log:ate half a packet of spaghetti"
 tap "Log it"
 open_app "inventory"
-check_scroll "€0.40" "After using half a packet, spaghetti drops to 0.40"
+check_scroll "€0.39" "Spaghetti remainder equals 1.58 minus 1.19"
 check_not "€0.79" "The old 0.79 is gone"
 open_app "log:bought 1 spaghetti for 0.79"
 tap "Log it"
 open_app "inventory"
-check_scroll "€1.19" "After buying one more, spaghetti is 1.5 packets = 1.19"
+check_scroll "€1.18" "Spaghetti after another packet equals 0.39 plus 0.79"
 shot 20-inventory-after-changes
 
 echo "== 16. A new item: no stock, no value, until it's bought"
@@ -461,10 +462,12 @@ shot 35-trip-match
 adb shell input keyevent KEYCODE_DEL; adb shell input keyevent KEYCODE_DEL; type_text "99"
 check "less than the receipt" "Receipt difference warned"
 shot 36-trip-diff
+if adb shell dumpsys input_method | grep -F "mInputShown=true" >/dev/null; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 tap "Save"
 sleep 2
 open_app week
 check_scroll "Eggs" "Trip purchases in the week"
+shot 36-trip-saved
 
 echo "== 25. Budget while ticking, purchase screen sale switch, widget actions"
 open_app shopping
@@ -636,8 +639,8 @@ adb shell input keyevent 66; sleep 1
 tap "Log purchase"
 open_app "item:16"
 check "By brand" "Item shows brands"
-check "€0.45 each" "Yippee at 0.45 each"
-check "€0.90 each" "Maggi at 0.90 each"
+check "€0.45 per packet" "Yippee at 0.45 per packet"
+check "€0.90 per packet" "Maggi at 0.90 per packet"
 shot 55-brands
 tap "− Used"
 check "Which one did you use?" "Asks which brand"
@@ -695,4 +698,5 @@ if adb logcat -d | grep -q "FATAL EXCEPTION"; then
   FAILS=$((FAILS + 1))
 fi
 echo "== $((CHECKS - FAILS)) of $CHECKS checks passed, $FAILS failed"
+if (( FAILS > 0 )); then exit 1; fi
 exit 0
