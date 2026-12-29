@@ -14,41 +14,20 @@ object Brands {
     fun names(entries: List<Entry>): List<String> =
         entries.filter { it.type == EventType.BOUGHT && it.brand.isNotBlank() }.map { it.brand.trim() }.distinctBy { it.lowercase() }
 
-    fun stock(entries: List<Entry>): List<BrandStock> {
-        val bought = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 }.sortedWith(compareBy({ it.date }, { it.createdAt }))
-        if (bought.none { it.brand.isNotBlank() }) return emptyList()
-        // What's left of each purchase, oldest first.
-        val left = bought.map { it.quantity }.toMutableList()
-        fun take(amount: Double, brand: String?) {
-            var rest = amount
-            for (i in bought.indices) {
-                if (rest <= 0) break
-                if (brand != null && !bought[i].brand.trim().equals(brand.trim(), ignoreCase = true)) continue
-                val t = minOf(rest, left[i]); left[i] -= t; rest -= t
+    fun stock(entries: List<Entry>, divisor: Int = 1): List<BrandStock> {
+        if (names(entries).isEmpty()) return emptyList()
+        return BatchCosts(entries).lots.groupBy { it.source.brand.trim().ifBlank { "Other" }.lowercase() }
+            .values.map { group ->
+                val left = Qty.round(group.sumOf { it.left })
+                val rate = if (group.any { it.value == null }) null else Math.round(
+                    group.sumOf { it.left * (it.value ?: 0L) / it.source.quantity } * divisor / left
+                )
+                BrandStock(group.first().source.brand.trim().ifBlank { "Other" }, left, rate)
             }
-            if (rest > 0 && brand != null) take(rest, null)
-        }
-        entries.filter { it.type != EventType.BOUGHT }.sortedWith(compareBy({ it.date }, { it.createdAt })).forEach { e ->
-            when {
-                e.type == EventType.ADJUST && e.quantity < 0 -> take(-e.quantity, null)
-                e.type == EventType.ADJUST -> Unit
-                else -> take(e.quantity, e.brand.ifBlank { null })
-            }
-        }
-        return bought.indices.groupBy { bought[it].brand.trim().ifBlank { "Other" }.lowercase() }.map { (_, idx) ->
-            val priced = idx.filter { bought[it].priceMinor != null || (bought[it].free && bought[it].valueMinor != null) }
-            val qty = priced.sumOf { bought[it].quantity }
-            val total = priced.sumOf { bought[it].priceMinor ?: bought[it].valueMinor ?: 0L }
-            BrandStock(bought[idx.first()].brand.trim().ifBlank { "Other" }, Qty.round(idx.sumOf { left[it] }.coerceAtLeast(0.0)), if (qty > 0) Math.round(total / qty) else null)
-        }.filter { it.left > 0 }
     }
 
-    /** Worth of what's left, each brand at its own price; null if brands aren't used or nothing has a price. */
-    fun worthMinor(entries: List<Entry>): Long? {
-        val s = stock(entries)
-        if (s.isEmpty() || s.all { it.unitPriceMinor == null }) return null
-        return s.sumOf { b -> Math.round(b.left * (b.unitPriceMinor ?: 0L)) }
-    }
+    fun worthMinor(entries: List<Entry>): Long? =
+        if (names(entries).isEmpty()) null else BatchCosts(entries).remaining()
 }
 
 /** One line pasted into Add many: "Paracetamol, 20 tablets, 2.50, 03/2027". */

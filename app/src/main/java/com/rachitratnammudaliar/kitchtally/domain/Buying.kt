@@ -54,7 +54,7 @@ object UsualBuys {
 
 /** One line of a shop trip: what, how much, what it cost. */
 /** One line of a shop trip. On a free trip, [priceMinor] is what it's worth, not what was paid. */
-data class TripLine(val itemId: Long, val amount: Double, val priceMinor: Long?, val onSale: Boolean = false)
+data class TripLine(val itemId: Long, val amount: Double, val priceMinor: Long?, val onSale: Boolean = false, val brand: String = "")
 
 object Trip {
     fun totalMinor(lines: List<TripLine>): Long = lines.sumOf { it.priceMinor ?: 0L }
@@ -64,11 +64,13 @@ object Trip {
 
     /** Adding the same item twice in one trip adds up into one line. */
     fun add(lines: List<TripLine>, line: TripLine): List<TripLine> {
-        val i = lines.indexOfFirst { it.itemId == line.itemId }
+        val i = lines.indexOfFirst { it.itemId == line.itemId &&
+            it.brand.trim().equals(line.brand.trim(), ignoreCase = true) &&
+            (it.priceMinor == null) == (line.priceMinor == null) }
         if (i < 0) return lines + line
         val old = lines[i]
         val price = if (old.priceMinor == null && line.priceMinor == null) null else (old.priceMinor ?: 0L) + (line.priceMinor ?: 0L)
-        return lines.toMutableList().also { it[i] = TripLine(old.itemId, Qty.round(old.amount + line.amount), price, old.onSale || line.onSale) }
+        return lines.toMutableList().also { it[i] = TripLine(old.itemId, Qty.round(old.amount + line.amount), price, old.onSale || line.onSale, old.brand) }
     }
 }
 

@@ -1483,7 +1483,8 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
                 WeekRow(
                     thing,
                     "Used ${unit.label(u.quantity)}" + (if (u.shared > 0) " (${unit.label(u.shared)} shared)" else "") + if (u.times > 1) " · ${u.times} times" else "",
-                    u.worthMinor?.let { Money.format(it, currency) } ?: "no price",
+                    u.worthMinor?.let { Money.format(it, currency) } ?: "Unknown",
+                    compact = true,
                 ) { onOpen(thing.id) }
             }
         }
@@ -1565,10 +1566,10 @@ private fun WeekSummary(vm: PantryViewModel, state: PantryState, today: LocalDat
 private const val WEEK_ROWS = 6
 
 @Composable
-internal fun WeekRow(item: Item, text: String, money: String?, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ItemImage(item.name, item.photoFile, size = 42.dp, category = item.category)
+internal fun WeekRow(item: Item, text: String, money: String?, compact: Boolean = false, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(if (compact) 12.dp else 20.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ItemImage(item.name, item.photoFile, size = if (compact) 34.dp else 42.dp, category = item.category)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

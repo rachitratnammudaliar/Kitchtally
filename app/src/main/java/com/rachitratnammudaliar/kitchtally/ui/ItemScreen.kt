@@ -114,7 +114,7 @@ fun ItemScreen(
         val entries = state.entries(id)
         val unit = item.unitValue()
         val stock = Pantry.stock(entries)
-        val brandStock = com.rachitratnammudaliar.kitchtally.domain.Brands.stock(entries)
+        val brandStock = com.rachitratnammudaliar.kitchtally.domain.Brands.stock(entries, unit.priceDivisor)
         var pickBrandFor by rememberSaveable { mutableStateOf<String?>(null) }
         val status = Pantry.status(entries, item.counting(), today)
         val lastPriced = Pantry.lastPriced(entries)
@@ -152,7 +152,7 @@ fun ItemScreen(
                         brandStock.forEach { b ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(b.brand, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                Text(unit.leftLabel(b.left) + (b.unitPriceMinor?.let { " · ${Money.format(it, currency)} each" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(unit.leftLabel(b.left) + (b.unitPriceMinor?.let { " · ${Money.format(it, currency)} ${unit.priceLabel}" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

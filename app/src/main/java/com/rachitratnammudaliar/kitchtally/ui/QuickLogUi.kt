@@ -486,7 +486,7 @@ fun InventoryScreen(state: PantryState, today: LocalDate, currency: String, onOp
         val kit = item.groupName.takeIf { it.isNotBlank() }
         // A kit with its own value counts as that value; its things aren't priced one by one.
         val worth = if (kit != null && kitValue(kit) != null) null
-        else com.rachitratnammudaliar.kitchtally.domain.Brands.worthMinor(state.entries(item.id)) ?: Inventory.worthMinor(state.entries(item.id), state.stock(item.id))
+        else Inventory.worthMinor(state.entries(item.id), state.stock(item.id))
         Inventory.Line(item.id, kit?.let { "📁 $it" } ?: item.category, worth, state.isLong(item.id), low)
     }
     val valuedKits = all.map { it.category }.filter { it.startsWith("📁 ") }.distinct().mapNotNull { c -> kitValue(c.removePrefix("📁 "))?.let { c to it } }.toMap()

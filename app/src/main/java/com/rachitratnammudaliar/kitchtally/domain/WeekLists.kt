@@ -60,7 +60,9 @@ object WeekLists {
             val quantity = uses.sumOf { it.quantity }
             if (quantity <= 0.0) return@mapNotNull null
             val shared = uses.filter { it.type == EventType.SHARED }.sumOf { it.quantity }
-            Used(id, Qty.round(quantity), Qty.round(shared), uses.size, worthOfAmount(entries, quantity))
+            Used(id, Qty.round(quantity), Qty.round(shared), uses.size, BatchCosts(entries).uses
+                .filter { !it.entry.thrown && inWeek(it.entry) }
+                .let { rows -> if (rows.any { it.worth == null }) null else rows.sumOf { it.worth ?: 0L } })
         }.sortedWith(compareByDescending<Used> { it.worthMinor ?: -1L }.thenByDescending { it.quantity })
 
         return Summary(
@@ -71,18 +73,6 @@ object WeekLists {
             usedWorthMinor = used.sumOf { it.worthMinor ?: 0L },
             usedUnpriced = used.count { it.worthMinor == null },
         )
-    }
-
-    /**
-     * What [quantity] of an item is worth: the amount times the average worth per unit of everything bought that has a
-     * price (or, if free, a guessed worth). Null when nothing bought has a price.
-     */
-    fun worthOfAmount(entries: List<Entry>, quantity: Double): Long? {
-        val valued = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 && (if (it.free) it.valueMinor else it.priceMinor) != null }
-        val qty = valued.sumOf { it.quantity }
-        if (qty <= 0) return null
-        val total = valued.sumOf { (if (it.free) it.valueMinor else it.priceMinor) ?: 0L }
-        return Math.round(quantity * total / qty)
     }
 
     /** "+€2.10 vs last week", "−€0.40 vs last week", "Same as last week". Null when last week had nothing. */

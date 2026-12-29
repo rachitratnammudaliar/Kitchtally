@@ -848,7 +848,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
         val entries = state.entries(item.id)
         val q = amount?.takeIf { it > 0 } ?: Pantry.buyAmount(item.unitValue(), entries, item.packSize)
         // Free things cost nothing: no price, no shop, just what they're worth if you said.
-        val price = if (free) null else priceMinor ?: Pantry.priceFor(entries, q)
+        val price = if (free || onSale) priceMinor.takeUnless { free } else priceMinor ?: Pantry.priceFor(entries, q)
         val where = if (free) "" else shop?.trim()?.takeIf { it.isNotEmpty() } ?: Pantry.lastPriced(entries)?.shop?.takeIf { it.isNotBlank() } ?: Pantry.lastBought(entries)?.shop ?: ""
         viewModelScope.launch {
             tapLock.withLock {
@@ -877,7 +877,7 @@ class PantryViewModel(app: Application) : AndroidViewModel(app) {
                         Event(
                             itemId = line.itemId, type = EventType.BOUGHT.name, epochDay = LocalDate.now().toEpochDay(), quantity = line.amount,
                             priceMinor = if (free) null else line.priceMinor, shop = if (free) "" else shop.trim().take(30), countsFromDay = buyCountsFrom(),
-                            onSale = line.onSale && !free, free = free, valueMinor = if (free) line.priceMinor else null,
+                            brand = line.brand.trim().take(30), onSale = line.onSale && !free, free = free, valueMinor = if (free) line.priceMinor else null,
                         ),
                     )
                     dao.clearRefill(line.itemId)

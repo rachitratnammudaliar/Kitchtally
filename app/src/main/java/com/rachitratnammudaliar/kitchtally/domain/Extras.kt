@@ -30,21 +30,13 @@ object Extras {
 
 /** What you have at home and what it's worth. */
 object Inventory {
-    /**
-     * What [stock] of an item is worth at the average price you paid per unit, or null if no purchase had a price.
-     * 2 packets left of 3 bought for €3 = €2.
-     */
+    /** Value the surviving lots, even when only part of the original purchase remains. */
     fun worthMinor(entries: List<Entry>, stock: Double): Long? {
         if (stock <= 0) return 0L
-        // What you paid, or for free things what they're worth.
-        val paid = entries.filter { it.type == EventType.BOUGHT && it.quantity > 0 && worthOf(it) != null }
-        val qty = paid.sumOf { it.quantity }
-        if (qty <= 0) return null
-        val total = paid.sumOf { worthOf(it) ?: 0L }
-        return Math.round(stock * total / qty)
+        val removed = Qty.round(Pantry.stock(entries) - stock)
+        if (removed < 0) return null
+        return BatchCosts(if (removed == 0.0) entries else entries + Entry(EventType.ADJUST, LocalDate.MAX, -removed)).remaining()
     }
-
-    private fun worthOf(e: Entry): Long? = e.priceMinor ?: if (e.free) e.valueMinor else null
 
     /** What everything you got for free was worth when you got it (as you guessed it). */
     fun freeMinor(entriesByItem: Map<Long, List<Entry>>): Long =
@@ -81,9 +73,11 @@ object Waste {
 
     fun between(entriesByItem: Map<Long, List<Entry>>, from: LocalDate, to: LocalDate): List<Thrown> =
         entriesByItem.flatMap { (id, entries) ->
-            entries.filter { it.thrown && !it.date.isBefore(from) && !it.date.isAfter(to) }.map { e ->
-                // Worth at the average you paid (or what free things were worth).
-                Thrown(id, e.id, e.date, e.quantity, Inventory.worthMinor(entries, e.quantity), e.reason)
+            if (entries.none { it.thrown }) return@flatMap emptyList<Thrown>()
+            BatchCosts(entries).uses.mapNotNull { use ->
+                val e = use.entry
+                if (!e.thrown || e.uncounted || e.date.isBefore(from) || e.date.isAfter(to)) null
+                else Thrown(id, e.id, e.date, e.quantity, use.worth, e.reason)
             }
         }.sortedByDescending { it.date }
 

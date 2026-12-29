@@ -207,7 +207,7 @@ fun BuyDialog(
                             Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(item.unitValue().leftLabel(state.stock(item.id)) + " now", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (newCode == null && presetItemId == 0L) TextButton(onClick = { itemId = 0L; amount = ""; price = "" }) { Text("Change") }
+                        if (newCode == null && presetItemId == 0L) TextButton(onClick = { itemId = 0L; amount = ""; price = ""; brand = ""; onSale = false }) { Text("Change") }
                     }
                     if (newCode != null) Hint("This barcode will open ${item.name} from now on.")
                     val u = item.unitValue()
@@ -235,10 +235,19 @@ fun BuyDialog(
                         Hint(if (usualPrice != null && price.isBlank()) "Empty: Inventory values it at what you usually pay. It's never counted as spending." else "Only used for what Inventory is worth. Never counted as spending.")
                     } else {
                         NumberField(
-                            price, { price = it }, "Price paid ($currency)",
+                            price, { price = it }, "Price paid in total ($currency)",
                             isError = priceBad, error = "Type a price like 2.89",
-                            placeholder = usualPrice?.let { "last price: ${Money.minorToInput(it)}" } ?: "0.00",
+                            placeholder = if (forTrip) "Receipt line total" else usualPrice?.let { "Usual total: ${Money.minorToInput(it)}" } ?: "Unknown",
                         )
+                        val effective = priceMinor ?: usualPrice?.takeIf { !forTrip && price.isBlank() && !onSale }
+                        if (!amountBad && effective != null && q > 0) {
+                            val purchase = com.rachitratnammudaliar.kitchtally.domain.Entry(
+                                com.rachitratnammudaliar.kitchtally.domain.EventType.BOUGHT, today, q, effective)
+                            Pantry.unitPriceMinor(purchase, u)?.let { rate ->
+                                Hint((if (priceMinor == null) "Will use usual price · " else "") +
+                                    "${u.label(q)} · ${Money.format(rate, currency)} ${u.priceLabel}")
+                            }
+                        } else if (onSale && price.isBlank()) Hint("Enter the discounted total or leave the price unknown.")
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { kb?.hide(); onSale = !onSale }) {
                             Checkbox(checked = onSale, onCheckedChange = { kb?.hide(); onSale = it })
                             Column {
@@ -251,7 +260,7 @@ fun BuyDialog(
                             ChipRow(shopOptions, shopOptions.firstOrNull { it.equals(shopNow, ignoreCase = true) }, { it }, { shop = if (it.equals(shopNow, ignoreCase = true)) "" else it })
                         }
                     }
-                    if (!forTrip) {
+                    run {
                         // Brand or type (Maggi, Yippee): each keeps its own count and price on the item page.
                         val brands = com.rachitratnammudaliar.kitchtally.domain.Brands.names(entries)
                         if (brands.isNotEmpty()) ChipRow(brands, brands.firstOrNull { it.equals(brand, ignoreCase = true) }, { it }, { kb?.hide(); brand = if (brand.equals(it, ignoreCase = true)) "" else it })
@@ -271,7 +280,7 @@ fun BuyDialog(
                 if (newCode != null) vm.linkBarcode(newCode, chosen.id)
                 onDismiss()
                 if (forTrip) {
-                    onTripLine(TripLine(chosen.id, q, if (free) priceMinor else priceMinor ?: usualPrice, onSale && !free))
+                    onTripLine(TripLine(chosen.id, q, priceMinor, onSale && !free, brand.trim()))
                 } else {
                     vm.buy(state, chosen, q, priceMinor, shopNow, onSale, free = free, valueMinor = if (free) priceMinor else null, brand = brand) { m, u -> scope.undoSnackbar(snackbar, m, u) }
                 }
@@ -284,12 +293,12 @@ fun BuyDialog(
 /* ============================ Shop trip ============================ */
 
 private val tripSaver = Saver<List<TripLine>, List<String>>(
-    save = { lines -> lines.map { "${it.itemId}|${it.amount}|${it.priceMinor ?: ""}|${it.onSale}" } },
+    save = { lines -> lines.map { "${it.itemId}|${it.amount}|${it.priceMinor ?: ""}|${it.onSale}|${it.brand}" } },
     restore = { saved ->
         saved.mapNotNull { s ->
-            val p = s.split("|")
+            val p = s.split("|", limit = 5)
             val id = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            TripLine(id, p.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null, p.getOrNull(2)?.toLongOrNull(), p.getOrNull(3) == "true")
+            TripLine(id, p.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null, p.getOrNull(2)?.toLongOrNull(), p.getOrNull(3) == "true", p.getOrNull(4).orEmpty())
         }
     },
 )
@@ -408,7 +417,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                     if (lines.isEmpty()) Hint(if (free) "Search each thing above, then enter how many and roughly what it's worth (optional)." else "Search each thing from your receipt above, then enter how many and what it cost. Same item twice adds up.")
                     lines.forEach { line ->
                         val it = state.item(line.itemId) ?: return@forEach
-                        TripRow(it, line, currency, free) { lines = lines.filterNot { l -> l.itemId == line.itemId } }
+                        TripRow(it, line, currency, free) { lines = lines.filterNot { l -> l == line } }
                     }
                     HorizontalDivider()
                     if (!free) NumberField(receipt, { receipt = it }, "Receipt total (optional)", isError = receipt.isNotBlank() && receiptMinor == null, error = "Type a price like 23.40", placeholder = "from the bottom of the receipt")
@@ -425,6 +434,7 @@ fun ShopTripDialog(vm: PantryViewModel, state: PantryState, currency: String, sn
                                 val diff = Trip.differenceMinor(lines, receiptMinor)
                                 Text(
                                     when {
+                                        noPrice > 0 -> "Enter missing prices to check the receipt"
                                         diff == 0L -> "✅ Matches the receipt"
                                         diff > 0 -> "⚠️ ${Money.format(diff, currency)} less than the receipt. Something missing, or a price too low?"
                                         else -> "⚠️ ${Money.format(-diff, currency)} more than the receipt. A price too high, or added twice?"
@@ -449,6 +459,7 @@ private fun TripRow(item: Item, line: TripLine, currency: String, free: Boolean,
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line.brand.isNotBlank()) Text(line.brand, style = MaterialTheme.typography.bodySmall)
                 Text(item.unitValue().label(line.amount) + if (line.onSale) " · 🏷️ on sale" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(line.priceMinor?.let { (if (free) "≈ " else "") + Money.format(it, currency) } ?: if (free) "🎁" else "no price", fontWeight = FontWeight.Medium)
